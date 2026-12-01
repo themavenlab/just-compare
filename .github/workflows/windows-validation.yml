@@ -1,0 +1,66 @@
+name: Windows validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    name: Windows x64 checks
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Use the repository npm version
+        run: npm install --global npm@11.7.0
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Verify the x64 MSVC Rust host
+        shell: pwsh
+        run: |
+          $rustHost = rustc -vV | Select-String '^host: '
+          if (-not $rustHost -or $rustHost.Line -ne 'host: x86_64-pc-windows-msvc') {
+            throw "Expected x64 Windows MSVC Rust host, got: $($rustHost.Line)"
+          }
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Check desktop Rust formatting
+        run: cargo fmt --manifest-path apps\desktop\src-tauri\Cargo.toml -- --check
+      - name: Lint Rust workspace
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Lint desktop shell
+        run: cargo clippy --manifest-path apps\desktop\src-tauri\Cargo.toml --locked -- -D warnings
+      - name: Test Rust workspace
+        run: cargo test --workspace --locked
+      - name: Test desktop shell
+        run: cargo test --manifest-path apps\desktop\src-tauri\Cargo.toml --locked
+      - name: Check frontend types
+        run: npm run check
+      - name: Lint frontend
+        run: npm run lint
+      - name: Test frontend
+        run: npm test
+      - name: Test packaging scripts
+        run: npm run test:packaging --workspace apps/desktop
+      - name: Check workflow formatting
+        run: .\node_modules\.bin\prettier.cmd --check .github\workflows\windows-validation.yml
+      - name: Build frontend
+        run: npm run build
