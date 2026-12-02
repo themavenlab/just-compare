@@ -16,6 +16,7 @@ import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import {
   defaults,
   native,
+  supportedFolderRules,
   type DraftRecovery,
   type Settings,
 } from "../lib/api";
@@ -25,6 +26,7 @@ import { APP_NAME } from "./appName";
 import { HomeScreen, WorkflowIcon } from "./HomeScreen";
 import {
   fileName,
+  isSessionWorkflow,
   sameSummary,
   sessionWorkflow,
   type SavedSession,
@@ -332,7 +334,9 @@ export function App() {
           right: session.right,
           base: session.base ?? "",
           sessionName: session.name,
-          ...(session.folderRules ? { folderRules: session.folderRules } : {}),
+          ...(session.folderRules
+            ? { folderRules: supportedFolderRules(session.folderRules) }
+            : {}),
         });
       } catch (failure) {
         setError(errorMessage(failure));
@@ -1044,11 +1048,13 @@ export function App() {
               run: () => command("profiles"),
               disabled: !active || blocked,
             },
-            ...settings.sessions.map((session) => ({
-              label: `Open ${session.name}`,
-              run: () => openSession(session),
-              disabled: blocked,
-            })),
+            ...settings.sessions
+              .filter((session) => isSessionWorkflow(session.mode))
+              .map((session) => ({
+                label: `Open ${session.name}`,
+                run: () => openSession(session),
+                disabled: blocked,
+              })),
           ]}
         />
         <CommandMenu

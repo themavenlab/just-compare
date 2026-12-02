@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isSessionWorkflow,
   plainPath,
   relatedPaths,
   sameSummary,
@@ -520,6 +521,8 @@ describe("folder presentation", () => {
     ).toHaveLength(100);
   });
   it("does not introduce unsupported workflows or redundant summary updates", () => {
+    expect(isSessionWorkflow("future-workflow")).toBe(false);
+    expect(isSessionWorkflow("merge")).toBe(true);
     expect(() => sessionWorkflow("hex")).toThrow("Unsupported");
     expect(sessionWorkflow("merge")).toBe("merge");
     const summary = {

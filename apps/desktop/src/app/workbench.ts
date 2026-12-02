@@ -91,7 +91,10 @@ export function sameSummary(
     a.canSaveOutput === b.canSaveOutput
   );
 }
+export function isSessionWorkflow(mode: string): mode is Workflow {
+  return mode === "text" || mode === "folder" || mode === "merge";
+}
 export function sessionWorkflow(mode: string): Workflow {
-  if (mode === "text" || mode === "folder" || mode === "merge") return mode;
+  if (isSessionWorkflow(mode)) return mode;
   throw new Error(`Unsupported session workflow: ${mode}`);
 }

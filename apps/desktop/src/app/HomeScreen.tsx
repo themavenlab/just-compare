@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Icon } from "../components/icons";
-import type { DraftRecovery, Settings } from "../lib/api";
-import type { SavedSession, Workflow } from "./workbench";
+import {
+  isSessionWorkflow,
+  sessionWorkflow,
+  type SavedSession,
+  type Workflow,
+} from "./workbench";
 
 const launchers = [
   {
@@ -83,6 +87,12 @@ export function HomeScreen({
   const matches = (text: string) =>
     text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
   const recentList = settings.recentComparisons ?? [];
+  const visibleRecent = recentList.filter((comparison) =>
+    isSessionWorkflow(comparison.mode),
+  );
+  const visibleSessions = settings.sessions.filter((session) =>
+    isSessionWorkflow(session.mode),
+  );
   const modeLabel = { text: "Text", folder: "Folder", merge: "Merge" } as const;
   return (
     <section className="home-screen" aria-label="Home">
@@ -116,20 +126,27 @@ export function HomeScreen({
             <h3 id="recent-heading">Recent comparisons</h3>
             <button
               className="ghost"
-              disabled={busy || !ready || !recentList.length}
-              onClick={() => saveHistory([])}
+              disabled={busy || !ready || !visibleRecent.length}
+              onClick={() =>
+                saveHistory(
+                  recentList.filter(
+                    (comparison) => !isSessionWorkflow(comparison.mode),
+                  ),
+                )
+              }
             >
               Clear comparison history
             </button>
           </div>
           <div className="home-comparison-list">
-            {!recentList.length && (
+            {!visibleRecent.length && (
               <p className="metadata empty-panel">
                 Completed comparisons appear here.
               </p>
             )}
             {recentList.map(
               (comparison, index) =>
+                isSessionWorkflow(comparison.mode) &&
                 matches(
                   `${comparison.mode} ${comparison.left} ${comparison.right} ${comparison.base}`,
                 ) && (
@@ -138,7 +155,9 @@ export function HomeScreen({
                       className="session-open"
                       disabled={busy}
                       title={`${comparison.mode}: ${comparison.left} / ${comparison.right}${comparison.base ? ` / base: ${comparison.base}` : ""}`}
-                      onClick={() => openTab(comparison.mode, comparison)}
+                      onClick={() =>
+                        openTab(sessionWorkflow(comparison.mode), comparison)
+                      }
                     >
                       <span
                         className="session-kind"
@@ -292,11 +311,12 @@ export function HomeScreen({
           </form>
         )}
         <h3>Saved sessions</h3>
-        {settings.sessions.length === 0 && (
+        {visibleSessions.length === 0 && (
           <p className="metadata">No saved sessions.</p>
         )}
         {settings.sessions.map(
           (session, index) =>
+            isSessionWorkflow(session.mode) &&
             matches(session.name) && (
               <div className="session-item" key={`${index}-${session.name}`}>
                 <button

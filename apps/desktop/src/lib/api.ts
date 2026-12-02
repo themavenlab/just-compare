@@ -77,7 +77,7 @@ export interface DraftRecovery {
   choices: Record<number, string>;
 }
 export interface RecentComparison {
-  mode: "text" | "folder" | "merge";
+  mode: string;
   left: string;
   right: string;
   base: string;
@@ -244,6 +244,16 @@ export const defaultFolderRules: FolderRules = {
   },
   executableVersion: false,
 };
+export function supportedFolderRules(rules: FolderRules): FolderRules {
+  const supported = { ...rules } as FolderRules & Record<string, unknown>;
+  for (const key of Object.keys(supported))
+    if (!(key in defaultFolderRules)) delete supported[key];
+  const textRules = { ...supported.textRules } as FolderRules["textRules"] &
+    Record<string, unknown>;
+  for (const key of Object.keys(textRules))
+    if (!(key in defaultFolderRules.textRules)) delete textRules[key];
+  return { ...supported, textRules };
+}
 export type Block =
   | { kind: "resolved"; text: string }
   | { kind: "conflict"; base: string; left: string; right: string };

@@ -1,10 +1,11 @@
 use crate::FileError;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct Session {
   pub name: String,
   pub left: String,
@@ -14,6 +15,8 @@ pub struct Session {
   pub base: String,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub folder_rules: Option<crate::FolderRules>,
+  #[serde(flatten)]
+  pub additional_fields: BTreeMap<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -92,15 +95,24 @@ pub fn remember_history(
   Ok(())
 }
 
+fn workflow_mode_syntax(mode: &str) -> bool {
+  !mode.is_empty()
+    && mode.len() <= 32
+    && mode.bytes().all(|byte| {
+      byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
+    })
+}
+
 fn validate_comparison(comparison: &RecentComparison) -> Result<(), FileError> {
-  if !["text", "folder", "merge"].contains(&comparison.mode.as_str())
+  let supported = ["text", "folder", "merge"].contains(&comparison.mode.as_str());
+  if !workflow_mode_syntax(&comparison.mode)
     || comparison.left.is_empty()
     || comparison.right.is_empty()
-    || (comparison.mode == "merge" && comparison.base.is_empty())
-    || (comparison.mode != "merge" && !comparison.base.is_empty())
+    || (supported && comparison.mode == "merge" && comparison.base.is_empty())
+    || (supported && comparison.mode != "merge" && !comparison.base.is_empty())
   {
     return Err(FileError(
-      "Recent comparison requires a complete workflow tuple.".into(),
+      "Recent comparison requires a valid mode and complete workflow tuple.".into(),
     ));
   }
   Ok(())
@@ -178,11 +190,11 @@ fn validate(settings: &Settings) -> Result<(), FileError> {
     ));
   }
   if let Some(rules) = &settings.folder_rules {
-    rules.validate()?;
+    rules.validate_settings()?;
   }
   for session in &settings.sessions {
     if let Some(rules) = &session.folder_rules {
-      rules.validate()?;
+      rules.validate_settings()?;
     }
   }
   if settings.version != 1 {
@@ -204,9 +216,7 @@ fn validate(settings: &Settings) -> Result<(), FileError> {
     compare_text::UnimportantRule::compile(pattern).map_err(|e| FileError(e.to_string()))?;
   }
   if settings.sessions.iter().any(|session| {
-    !["text", "folder", "merge"].contains(&session.mode.as_str())
-      || session.name.is_empty()
-      || session.name.len() > 256
+    !workflow_mode_syntax(&session.mode) || session.name.is_empty() || session.name.len() > 256
   }) {
     return Err(FileError("Invalid saved session mode or name.".into()));
   }
@@ -337,6 +347,48 @@ mod tests {
     settings.recent_comparisons[0].mode = "merge".into();
     assert!(save_settings(&path, &settings).is_err());
   }
+  #[test]
+  fn unknown_workflow_records_survive_settings_round_trip() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("settings.json");
+    let settings = Settings {
+      sessions: vec![Session {
+        name: "Other session".into(),
+        left: "left.item".into(),
+        right: "right.item".into(),
+        mode: "future-workflow".into(),
+        folder_rules: Some(crate::FolderRules {
+          additional_fields: BTreeMap::from([("additionalOption".into(), serde_json::json!(true))]),
+          ..Default::default()
+        }),
+        additional_fields: BTreeMap::from([(
+          "reviewState".into(),
+          serde_json::json!({"version": 1, "marks": []}),
+        )]),
+        ..Default::default()
+      }],
+      recent_comparisons: vec![RecentComparison {
+        mode: "future-workflow".into(),
+        left: "left.item".into(),
+        right: "right.item".into(),
+        base: "".into(),
+      }],
+      ..Default::default()
+    };
+    save_settings(&path, &settings).unwrap();
+    assert_eq!(load_settings(&path).unwrap(), settings);
+
+    let mut invalid = settings.clone();
+    invalid.sessions[0].mode = "Future".into();
+    assert!(save_settings(&path, &invalid).is_err());
+    assert_eq!(load_settings(&path).unwrap(), settings);
+
+    invalid.sessions[0].mode = "future-workflow".into();
+    invalid.recent_comparisons[0].mode = "not a workflow".into();
+    assert!(save_settings(&path, &invalid).is_err());
+    assert_eq!(load_settings(&path).unwrap(), settings);
+  }
+
   #[test]
   fn settings_restart_and_corruption_are_explicit() {
     let root = tempfile::tempdir().unwrap();

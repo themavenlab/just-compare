@@ -6,6 +6,7 @@ use compare_text::{
   WorkControl,
 };
 use rayon::prelude::*;
+use std::collections::BTreeMap;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -85,7 +86,7 @@ pub struct FolderTextRules {
 /// Size/time quick tests obey the content precedence policy; name/attribute
 /// checks remain independent.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase")]
 pub struct FolderRules {
   pub compare_size: bool,
   pub compare_modified: bool,
@@ -109,6 +110,8 @@ pub struct FolderRules {
   pub quick_test_policy: QuickTestPolicy,
   pub text_rules: FolderTextRules,
   pub executable_version: bool,
+  #[serde(flatten)]
+  pub additional_fields: BTreeMap<String, serde_json::Value>,
 }
 
 /// Must match the desktop `defaultFolderRules`: a size/modified quick test
@@ -134,12 +137,24 @@ impl Default for FolderRules {
       quick_test_policy: QuickTestPolicy::Override,
       text_rules: FolderTextRules::default(),
       executable_version: false,
+      additional_fields: BTreeMap::new(),
     }
   }
 }
 
 impl FolderRules {
   pub fn validate(&self) -> Result<(), FileError> {
+    if !self.additional_fields.is_empty() {
+      return Err(FileError("Unsupported folder rules were supplied.".into()));
+    }
+    self.validate_known()
+  }
+
+  pub(crate) fn validate_settings(&self) -> Result<(), FileError> {
+    self.validate_known()
+  }
+
+  fn validate_known(&self) -> Result<(), FileError> {
     if self.executable_version && !cfg!(windows) {
       return Err(FileError(
         "Capability unavailable: executable-version comparison requires Windows.".into(),
@@ -2807,7 +2822,8 @@ mod tests {
     assert_eq!(rules.quick_test, QuickTest::Modified);
     assert_eq!(rules.quick_test_policy, QuickTestPolicy::Override);
     assert_eq!(rules.timestamp_tolerance_ms, 2000);
-    assert!(serde_json::from_str::<FolderRules>(r#"{"misspelled":true}"#).is_err());
+    let unknown: FolderRules = serde_json::from_str(r#"{"misspelled":true}"#).unwrap();
+    assert!(unknown.validate().is_err());
     assert!(serde_json::from_str::<FolderRules>(r#"{"textRules":{"misspelled":true}}"#).is_err());
     let fixture = Fixture::new();
     fixture.files(b"x", b"x");

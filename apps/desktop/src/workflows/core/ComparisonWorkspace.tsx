@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   fileName,
+  isSessionWorkflow,
   plainPath,
   relatedPaths,
   type SavedSession,
@@ -31,6 +32,7 @@ import {
   defaultFolderRules,
   fitsLiveComparisonBounds,
   native,
+  supportedFolderRules,
   textLines,
   type Block,
   type DocumentView,
@@ -349,8 +351,10 @@ export function ComparisonWorkspace({
     "all" | "differences" | "same" | "context"
   >("all");
   const [minorText, setMinorText] = useState(false);
-  const [folderRules, setFolderRules] = useState<FolderRules>(
-    tab.folderRules ?? sharedSettings.folderRules ?? defaultFolderRules,
+  const [folderRules, setFolderRules] = useState<FolderRules>(() =>
+    supportedFolderRules(
+      tab.folderRules ?? sharedSettings.folderRules ?? defaultFolderRules,
+    ),
   );
   const [rulesOpen, setRulesOpen] = useState(false);
   const [sessionDialog, setSessionDialog] = useState<
@@ -567,11 +571,13 @@ export function ComparisonWorkspace({
         run: () => openTab("merge"),
         disabled: busy,
       },
-      ...settings.sessions.map((session) => ({
-        label: `Open ${session.name}`,
-        run: () => openSession(session),
-        disabled: busy,
-      })),
+      ...settings.sessions
+        .filter((session) => isSessionWorkflow(session.mode))
+        .map((session) => ({
+          label: `Open ${session.name}`,
+          run: () => openSession(session),
+          disabled: busy,
+        })),
     ];
   }
   async function persistSessions(sessions: SavedSession[]) {
@@ -4179,109 +4185,117 @@ export function ComparisonWorkspace({
               </p>
             )}
             <div className="session-list">
-              {settings.sessions.map((session, index) => (
-                <div key={session.name} className="saved-session-row">
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      setSessionDialog(null);
-                      openSession(session);
-                    }}
-                  >
-                    {session.name}
-                  </button>
-                  <span className="metadata">{session.mode}</span>
-                  {sessionRename?.original === session.name ? (
-                    <>
-                      <input
-                        aria-label={`Rename session ${session.name}`}
-                        value={sessionRename.value}
-                        maxLength={200}
-                        disabled={busy}
-                        onChange={(event) => {
-                          setSessionRename({
-                            original: session.name,
-                            value: event.target.value,
-                          });
-                          setSessionError("");
-                        }}
-                      />
+              {settings.sessions.map(
+                (session, index) =>
+                  isSessionWorkflow(session.mode) && (
+                    <div key={session.name} className="saved-session-row">
                       <button
-                        disabled={busy || !settingsReady}
+                        disabled={busy}
+                        title={session.name}
+                        onClick={() => {
+                          setSessionDialog(null);
+                          openSession(session);
+                        }}
+                      >
+                        {session.name}
+                      </button>
+                      <span className="metadata">{session.mode}</span>
+                      {sessionRename?.original === session.name ? (
+                        <>
+                          <input
+                            aria-label={`Rename session ${session.name}`}
+                            value={sessionRename.value}
+                            maxLength={200}
+                            disabled={busy}
+                            onChange={(event) => {
+                              setSessionRename({
+                                original: session.name,
+                                value: event.target.value,
+                              });
+                              setSessionError("");
+                            }}
+                          />
+                          <button
+                            disabled={busy || !settingsReady}
+                            onClick={() =>
+                              void attempt(() =>
+                                renameSavedSession(
+                                  session.name,
+                                  sessionRename.value,
+                                ),
+                              )
+                            }
+                          >
+                            Save name
+                          </button>
+                          <button
+                            disabled={busy}
+                            onClick={() => setSessionRename(null)}
+                          >
+                            Cancel rename
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          disabled={busy || !settingsReady}
+                          aria-label={`Rename saved session ${session.name}`}
+                          onClick={() => {
+                            setSessionRename({
+                              original: session.name,
+                              value: session.name,
+                            });
+                            setSessionError("");
+                          }}
+                        >
+                          Rename
+                        </button>
+                      )}
+                      <button
+                        disabled={busy || !settingsReady || index === 0}
+                        aria-label={`Move session ${session.name} up`}
                         onClick={() =>
-                          void attempt(() =>
-                            renameSavedSession(
-                              session.name,
-                              sessionRename.value,
-                            ),
-                          )
+                          void attempt(() => moveSession(index, -1))
                         }
                       >
-                        Save name
+                        Up
                       </button>
                       <button
-                        disabled={busy}
-                        onClick={() => setSessionRename(null)}
+                        disabled={
+                          busy ||
+                          !settingsReady ||
+                          index === settings.sessions.length - 1
+                        }
+                        aria-label={`Move session ${session.name} down`}
+                        onClick={() =>
+                          void attempt(() => moveSession(index, 1))
+                        }
                       >
-                        Cancel rename
+                        Down
                       </button>
-                    </>
-                  ) : (
-                    <button
-                      disabled={busy || !settingsReady}
-                      aria-label={`Rename saved session ${session.name}`}
-                      onClick={() => {
-                        setSessionRename({
-                          original: session.name,
-                          value: session.name,
-                        });
-                        setSessionError("");
-                      }}
-                    >
-                      Rename
-                    </button>
-                  )}
-                  <button
-                    disabled={busy || !settingsReady || index === 0}
-                    aria-label={`Move session ${session.name} up`}
-                    onClick={() => void attempt(() => moveSession(index, -1))}
-                  >
-                    Up
-                  </button>
-                  <button
-                    disabled={
-                      busy ||
-                      !settingsReady ||
-                      index === settings.sessions.length - 1
-                    }
-                    aria-label={`Move session ${session.name} down`}
-                    onClick={() => void attempt(() => moveSession(index, 1))}
-                  >
-                    Down
-                  </button>
-                  <button
-                    disabled={busy || !settingsReady}
-                    aria-label={`Remove session ${session.name}`}
-                    onClick={() =>
-                      void attempt(async () => {
-                        if (
-                          !(await confirmAction(
-                            `Remove saved session "${session.name}"? Source files and open tabs are not changed.`,
-                          ))
-                        )
-                          return;
-                        await persistSessions(
-                          settings.sessions.filter((_, i) => i !== index),
-                        );
-                        renameSessionTabs(session.name, null);
-                        setNotice(`Session "${session.name}" removed.`);
-                      })
-                    }
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
+                      <button
+                        disabled={busy || !settingsReady}
+                        aria-label={`Remove session ${session.name}`}
+                        onClick={() =>
+                          void attempt(async () => {
+                            if (
+                              !(await confirmAction(
+                                `Remove saved session "${session.name}"? Source files and open tabs are not changed.`,
+                              ))
+                            )
+                              return;
+                            await persistSessions(
+                              settings.sessions.filter((_, i) => i !== index),
+                            );
+                            renameSessionTabs(session.name, null);
+                            setNotice(`Session "${session.name}" removed.`);
+                          })
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ),
+              )}
             </div>
             <details>
               <summary>Recent files</summary>
