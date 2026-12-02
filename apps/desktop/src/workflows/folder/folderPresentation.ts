@@ -3,7 +3,7 @@ import type {
   FolderPatch,
   FolderRowId,
   LocalOperation,
-} from "./api";
+} from "../../lib/api";
 
 export function withoutLinkedSource(
   entries: FolderEntry[],

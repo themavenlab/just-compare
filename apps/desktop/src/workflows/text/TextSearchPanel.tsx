@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { native, textLines } from "./api";
-import { WorkspaceDialog } from "./WorkspaceDialog";
+import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import { native, textLines } from "../../lib/api";
 
 type Side = "left" | "right";
 type Scope = Side | "both";

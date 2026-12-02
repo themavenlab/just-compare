@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { native, type FolderRules } from "./api";
-import { errorMessage } from "./comparison";
-import { WorkspaceDialog } from "./WorkspaceDialog";
+import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import { native, type FolderRules } from "../../lib/api";
+import { errorMessage } from "../../lib/comparison";
 
 export function FolderRulesDialog({
   rules,

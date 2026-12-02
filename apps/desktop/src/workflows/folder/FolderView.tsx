@@ -1,5 +1,8 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { FolderEntry, FolderEntryKind } from "./api";
+import { CommandMenu, type MenuCommand } from "../../components/CommandMenu";
+import { Icon } from "../../components/icons";
+import { VirtualList } from "../../components/VirtualList";
+import type { FolderEntry, FolderEntryKind } from "../../lib/api";
 import {
   canCopy,
   folderRows,
@@ -7,9 +10,6 @@ import {
   rowKey,
   type FolderSort,
 } from "./folderPresentation";
-import { Icon } from "./icons";
-import { VirtualList } from "./VirtualList";
-import { CommandMenu, type MenuCommand } from "./CommandMenu";
 
 export type FolderSide = "left" | "right";
 export function FolderView({

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
-import { type DiffSpan } from "./comparison";
-import { Icon } from "./icons";
+import { Icon } from "../../components/icons";
+import { type DiffSpan } from "../../lib/comparison";
 
 export function RefinedRegion({
   left,

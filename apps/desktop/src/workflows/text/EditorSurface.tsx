@@ -16,8 +16,8 @@ import {
 } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { type DiffSpan } from "./comparison";
-import { createIconElement, iconSymbols } from "./icons";
+import { createIconElement, iconSymbols } from "../../components/icons";
+import { type DiffSpan } from "../../lib/comparison";
 
 export interface IntralineRegion {
   spans: DiffSpan[];

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { native } from "./api";
-import { errorMessage, type DiffSpan } from "./comparison";
-import { Icon } from "./icons";
+import { Icon } from "../../components/icons";
+import { native } from "../../lib/api";
+import { errorMessage, type DiffSpan } from "../../lib/comparison";
 import { RefinedRegion } from "./RefinedRegion";
 
 export interface InspectorLine {

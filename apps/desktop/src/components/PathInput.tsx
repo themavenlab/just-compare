@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { plainPath } from "../app/workbench";
 import { Icon } from "./icons";
-import { plainPath } from "./workbench";
 
 const MAX_RECENT = 20;
 

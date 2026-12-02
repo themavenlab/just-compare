@@ -5,7 +5,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { errorMessage } from "./comparison";
+import { errorMessage } from "../../lib/comparison";
 
 const Surface = lazy(() =>
   import("./EditorSurface").then((module) => ({

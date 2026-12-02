@@ -1,6 +1,6 @@
 import { useState } from "react";
+import { APP_NAME } from "../app/appName";
 import { WorkspaceDialog } from "./WorkspaceDialog";
-import { APP_NAME } from "./appName";
 
 export type HelpSection =
   "getting-started" | "shortcuts" | "bug-report" | "feature-request" | "about";

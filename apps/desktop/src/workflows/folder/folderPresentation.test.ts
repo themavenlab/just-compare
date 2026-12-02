@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
+import {
+  plainPath,
+  relatedPaths,
+  sameSummary,
+  sessionWorkflow,
+} from "../../app/workbench";
 import type {
   FileAction,
   FolderEntry,
   FolderPatch,
   FolderStatus,
   LocalOperation,
-} from "./api";
+} from "../../lib/api";
 import {
   affectedFolders,
   applyFolderPatch,
@@ -29,12 +35,6 @@ import {
   visibleFolderIndex,
   withoutLinkedSource,
 } from "./folderPresentation";
-import {
-  plainPath,
-  relatedPaths,
-  sameSummary,
-  sessionWorkflow,
-} from "./workbench";
 
 const entry = (
   relative: string,

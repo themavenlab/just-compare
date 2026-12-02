@@ -1,4 +1,4 @@
-import type { DraftRecovery, FolderRules, Settings } from "./api";
+import type { DraftRecovery, FolderRules, Settings } from "../lib/api";
 
 export type Workflow = "text" | "folder" | "merge";
 export type SavedSession = Settings["sessions"][number];

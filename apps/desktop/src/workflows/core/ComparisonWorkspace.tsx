@@ -11,6 +11,21 @@ import {
   type CSSProperties,
 } from "react";
 import {
+  fileName,
+  plainPath,
+  relatedPaths,
+  type SavedSession,
+  type WorkspaceController,
+  type WorkspaceSummary,
+  type WorkspaceTab,
+} from "../../app/workbench";
+import { CommandMenu } from "../../components/CommandMenu";
+import { Icon } from "../../components/icons";
+import { PathInput } from "../../components/PathInput";
+import { ToolButton } from "../../components/ToolButton";
+import { VirtualList } from "../../components/VirtualList";
+import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import {
   alignmentGaps,
   copyRange,
   defaultFolderRules,
@@ -27,10 +42,8 @@ import {
   type LocalPreview,
   type Preview,
   type Settings,
-} from "./api";
-import { CodeEditor } from "./CodeEditor";
-import { CommandMenu } from "./CommandMenu";
-import { errorMessage, type DiffSpan } from "./comparison";
+} from "../../lib/api";
+import { errorMessage, type DiffSpan } from "../../lib/comparison";
 import {
   affectedFolders,
   applyFolderPatch,
@@ -49,25 +62,12 @@ import {
   toggleFolderErrorFilter,
   visibleFolderIndex,
   withoutLinkedSource,
-} from "./folderPresentation";
-import { FolderRulesDialog } from "./FolderRulesDialog";
-import { FolderView, type FolderSide } from "./FolderView";
-import { Icon } from "./icons";
-import { LineInspector } from "./LineInspector";
-import { PathInput } from "./PathInput";
-import { TextSearchPanel } from "./TextSearchPanel";
-import { ToolButton } from "./ToolButton";
-import { VirtualList } from "./VirtualList";
-import {
-  fileName,
-  plainPath,
-  relatedPaths,
-  type SavedSession,
-  type WorkspaceController,
-  type WorkspaceSummary,
-  type WorkspaceTab,
-} from "./workbench";
-import { WorkspaceDialog } from "./WorkspaceDialog";
+} from "../folder/folderPresentation";
+import { FolderRulesDialog } from "../folder/FolderRulesDialog";
+import { FolderView, type FolderSide } from "../folder/FolderView";
+import { CodeEditor } from "../text/CodeEditor";
+import { LineInspector } from "../text/LineInspector";
+import { TextSearchPanel } from "../text/TextSearchPanel";
 
 type Side = "left" | "right" | "base";
 interface Editor {
@@ -874,7 +874,7 @@ export function ComparisonWorkspace({
   }
   async function recordHistory(
     folders: string[],
-    comparison: import("./api").RecentComparison | null,
+    comparison: import("../../lib/api").RecentComparison | null,
     generation?: number,
   ) {
     const saved = await native("remember_history", {

@@ -8,15 +8,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { defaults, native, type DraftRecovery, type Settings } from "./api";
+import { CommandMenu } from "../components/CommandMenu";
+import { ConfirmationDialog } from "../components/ConfirmationDialog";
+import { HelpDialog, type HelpSection } from "../components/HelpDialog";
+import { Icon } from "../components/icons";
+import { WorkspaceDialog } from "../components/WorkspaceDialog";
+import {
+  defaults,
+  native,
+  type DraftRecovery,
+  type Settings,
+} from "../lib/api";
+import { errorMessage } from "../lib/comparison";
+import { ComparisonWorkspace } from "../workflows/core/ComparisonWorkspace";
 import { APP_NAME } from "./appName";
-import { CommandMenu } from "./CommandMenu";
-import { errorMessage } from "./comparison";
-import { ComparisonWorkspace } from "./ComparisonWorkspace";
-import { ConfirmationDialog } from "./ConfirmationDialog";
-import { HelpDialog, type HelpSection } from "./HelpDialog";
 import { HomeScreen, WorkflowIcon } from "./HomeScreen";
-import { Icon } from "./icons";
 import {
   fileName,
   sameSummary,
@@ -27,7 +33,6 @@ import {
   type WorkspaceSummary,
   type WorkspaceTab,
 } from "./workbench";
-import { WorkspaceDialog } from "./WorkspaceDialog";
 
 const workflows = [
   ["text", "Text Compare"],

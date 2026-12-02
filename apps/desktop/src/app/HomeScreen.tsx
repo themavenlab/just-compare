@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { DraftRecovery, Settings } from "./api";
-import { Icon } from "./icons";
+import { Icon } from "../components/icons";
+import type { DraftRecovery, Settings } from "../lib/api";
 import type { SavedSession, Workflow } from "./workbench";
 
 const launchers = [
