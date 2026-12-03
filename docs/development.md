@@ -1,0 +1,61 @@
+# Local development
+
+## Prerequisites
+
+- Node.js `22.17.0` and npm `11.7.0`; see [`.node-version`](../.node-version) and [`package.json`](../package.json).
+- The Rust toolchain declared in [`rust-toolchain.toml`](../rust-toolchain.toml).
+- The [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
+- On Windows, Visual Studio's **Desktop development with C++** workload with MSVC and a Windows SDK, plus the WebView2 Evergreen Runtime.
+
+The Windows x64 MSVC toolchain is the standard local development environment. Other platforms have not been certified. Restart your terminal or editor after installing tools so the updated PATH is available.
+
+## Run the application
+
+From the repository root in PowerShell, run:
+
+```powershell
+node --version
+npm --version
+rustup show active-toolchain
+rustc -vV
+cargo --version
+npm ci
+npm run desktop:dev
+```
+
+Run each command after the previous one succeeds. The first build may take several minutes. `npm run desktop:dev` starts the Vite server and native Tauri application; stop it with Ctrl+C. `npm run dev` starts only a browser preview and cannot exercise native filesystem operations.
+
+If Rust tools are unavailable after installation, restart your terminal or check that `$env:USERPROFILE\.cargo\bin` is on PATH. The Vite development server uses port 1420; avoid stopping a process you do not own.
+
+## Validation
+
+Run the checks relevant to your change from the repository root:
+
+```powershell
+npm run check
+npm run lint
+npm run format:check
+npm test
+npm run build
+npm run test:packaging --workspace apps/desktop
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo fmt --manifest-path apps\desktop\src-tauri\Cargo.toml -- --check
+cargo clippy --manifest-path apps\desktop\src-tauri\Cargo.toml --locked -- -D warnings
+```
+
+Run native desktop regressions only with disposable test data. These require a freshly built executable with embedded assets:
+
+```powershell
+npm run build
+cargo build --workspace --locked
+cargo build --manifest-path apps\desktop\src-tauri\Cargo.toml --locked --features tauri/custom-protocol
+npm run test:native --workspace apps/desktop
+```
+
+Other native test scripts are listed in [`apps/desktop/package.json`](../apps/desktop/package.json). Run native suites sequentially because they share a WebView2 profile. Set `COMPARE_TEST_DESKTOP` to an alternate embedded-assets executable when necessary.
+
+## Windows packaging
+
+`npm run package:msix` builds a fresh unsigned Windows MSIX and a provenance sidecar. Packaging requires the x64 MSVC Rust toolchain and Windows SDK tools. A successful build alone does not establish installation, upgrade, certification, or Store delivery.

@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest an improvement to Just Compare.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues and attachments are public. Search existing issues first and use synthetic examples.
+        Do not include private documents, paths, credentials, recovery drafts, or unredacted screenshots or logs.
+        For security concerns or sensitive information, email [compare@themavenlab.org](mailto:compare@themavenlab.org) instead.
+        Submitting a request does not guarantee implementation or a response deadline.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to accomplish, and what makes it difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Current workaround
+      description: How do you handle this today, if at all?
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: Suggested improvement
+      description: What would help? A detailed implementation design is not required.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optionally describe the affected workflow or add a synthetic example.

@@ -1,0 +1,65 @@
+name: Bug report
+description: Report a problem with Just Compare.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues and attachments are public. Search existing issues first and use small synthetic examples.
+        Do not include private documents, paths, credentials, recovery drafts, or unredacted screenshots or logs.
+        For security concerns or sensitive information, email [compare@themavenlab.org](mailto:compare@themavenlab.org) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Just Compare version
+      description: Include the version or source revision if known; otherwise enter "Unknown".
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and architecture
+      description: Include the OS version, build, and architecture if known; otherwise enter "Unknown".
+      placeholder: "For example, Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: workflow
+    attributes:
+      label: Affected workflow
+      options:
+        - Text Compare
+        - Folder Compare or file actions
+        - 3-Way Merge
+        - CLI or Git integration
+        - Installation or Explorer integration
+        - Settings, sessions, or recovery
+        - Other or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Describe the steps and relevant settings using disposable, synthetic examples.
+      placeholder: "1. Open a comparison..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Describe what happened and include error text only after removing sensitive details.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optionally add relevant settings, file formats, or reviewed and redacted screenshots or logs. Do not attach real comparison files.
