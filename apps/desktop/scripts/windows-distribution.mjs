@@ -46,7 +46,7 @@ export async function copyWindowsRuntime({
     );
   await cp(loader, join(destination, "WebView2Loader.dll"));
   await cp(
-    join(root, "docs", "engineering", "licenses", "webview2-loader.txt"),
+    join(root, "licenses", "webview2-loader.txt"),
     join(destination, "WebView2Loader-LICENSE.txt"),
   );
   return true;

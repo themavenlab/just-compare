@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import childProcess, { spawnSync } from "node:child_process";
 import {
   mkdir,
   mkdtemp,
@@ -8,9 +8,10 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { executableName } from "./app-config.mjs";
 import { msixManifest, msixVersion, storeIdentity } from "./package-msix.mjs";
@@ -94,6 +95,76 @@ test("payload includes CLI, permits absent MSVC loader, and rejects missing inpu
       copyWindowsRuntime({ ...options, cli: join(root, "not-a-file") }),
     );
   } finally {
+    await rm(root, { recursive: true });
+  }
+});
+
+test("payload includes the WebView2 loader and its relocated license", async () => {
+  const root = await mkdtemp(join(tmpdir(), "just-compare-loader-test-"));
+  const source = fileURLToPath(
+    new URL("../../../licenses/webview2-loader.txt", import.meta.url),
+  );
+  const version = mock.method(
+    childProcess,
+    "execFileSync",
+    () => "1.0.3800.47",
+  );
+  syncBuiltinESMExports();
+  try {
+    const desktop = join(root, "app.exe");
+    const cli = join(root, "cli.exe");
+    const loader = join(root, "WebView2Loader.dll");
+    const destination = join(root, "payload");
+    await writeFile(desktop, "synthetic desktop");
+    await writeFile(cli, "synthetic cli");
+    await writeFile(loader, "synthetic loader");
+
+    assert.equal(
+      await copyWindowsRuntime({
+        root: fileURLToPath(new URL("../../../", import.meta.url)),
+        desktop,
+        cli,
+        destination,
+        host: "x86_64-pc-windows-msvc",
+        executableName,
+      }),
+      true,
+    );
+    assert.equal(version.mock.callCount(), 1);
+    assert.equal(
+      await readFile(join(destination, "WebView2Loader.dll"), "utf8"),
+      "synthetic loader",
+    );
+    assert.deepEqual(
+      await readFile(join(destination, "WebView2Loader-LICENSE.txt")),
+      await readFile(source),
+    );
+    await assert.rejects(
+      copyWindowsRuntime({
+        root,
+        desktop,
+        cli,
+        destination: join(root, "missing-license-payload"),
+        host: "x86_64-pc-windows-msvc",
+        executableName,
+      }),
+      { code: "ENOENT" },
+    );
+    version.mock.mockImplementation(() => "2.0.0.0");
+    await assert.rejects(
+      copyWindowsRuntime({
+        root,
+        desktop,
+        cli,
+        destination: join(root, "changed-version-payload"),
+        host: "x86_64-pc-windows-msvc",
+        executableName,
+      }),
+      /Review the WebView2 loader license/,
+    );
+  } finally {
+    version.mock.restore();
+    syncBuiltinESMExports();
     await rm(root, { recursive: true });
   }
 });

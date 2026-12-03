@@ -59,3 +59,5 @@ Other native test scripts are listed in [`apps/desktop/package.json`](../apps/de
 ## Windows packaging
 
 `npm run package:msix` builds a fresh unsigned Windows MSIX and a provenance sidecar. Packaging requires the x64 MSVC Rust toolchain and Windows SDK tools. A successful build alone does not establish installation, upgrade, certification, or Store delivery.
+
+When a WebView2 loader DLL is included, Windows packages also include its [license notice](../licenses/webview2-loader.txt).
