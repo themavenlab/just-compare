@@ -21,7 +21,7 @@
 
 use crate::folder::MAX_FOLDER_ENTRIES;
 use crate::{checked_path, display_path, FileError};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeMap;
 use std::fs::{self, File, FileTimes, Metadata};
 use std::io::{Read, Write};
@@ -35,6 +35,19 @@ const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
 /// hash when copied. Larger sources are identified by metadata at preview, which avoids
 /// reading very large files twice.
 const PREVIEW_HASH_MAX_BYTES: u64 = 64 * 1024 * 1024;
+
+fn serialize_optional_display_path<S>(
+  path: &Option<PathBuf>,
+  serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+  S: Serializer,
+{
+  match path {
+    Some(path) => serializer.serialize_str(&display_path(path)),
+    None => serializer.serialize_none(),
+  }
+}
 
 fn hashed_at_preview(len: u64) -> bool {
   len <= PREVIEW_HASH_MAX_BYTES
@@ -118,7 +131,9 @@ pub enum FileAction {
 #[serde(rename_all = "camelCase")]
 pub struct FileActionOperation {
   pub action: FileAction,
+  #[serde(serialize_with = "serialize_optional_display_path")]
   pub source: Option<PathBuf>,
+  #[serde(serialize_with = "serialize_optional_display_path")]
   pub destination: Option<PathBuf>,
   pub entry_count: usize,
   pub entries: Vec<FileActionEntry>,
@@ -133,7 +148,9 @@ pub struct FileActionOperation {
 #[serde(rename_all = "camelCase")]
 pub struct FileActionEntry {
   pub action: FileAction,
+  #[serde(serialize_with = "serialize_optional_display_path")]
   pub source: Option<PathBuf>,
+  #[serde(serialize_with = "serialize_optional_display_path")]
   pub destination: Option<PathBuf>,
   pub directory: bool,
   pub replaces_existing: bool,
@@ -2186,6 +2203,80 @@ mod tests {
       serde_json::to_value(FileAction::Touch { modified_ms: 42 }).unwrap(),
       serde_json::json!({"kind": "touch", "modifiedMs": 42})
     );
+
+    let operation = FileActionOperation {
+      action: FileAction::Recycle,
+      source: Some(PathBuf::from(r"\\?\C:\Users\me\file.txt")),
+      destination: None,
+      entry_count: 1,
+      entries: vec![FileActionEntry {
+        action: FileAction::Recycle,
+        source: Some(PathBuf::from(r"\\?\C:\Users\me\file.txt")),
+        destination: None,
+        directory: false,
+        replaces_existing: false,
+      }],
+    };
+    assert_eq!(
+      serde_json::to_value(operation).unwrap(),
+      serde_json::json!({
+        "action": {"kind": "recycle"},
+        "source": r"C:\Users\me\file.txt",
+        "destination": null,
+        "entryCount": 1,
+        "entries": [{
+          "action": {"kind": "recycle"},
+          "source": r"C:\Users\me\file.txt",
+          "destination": null,
+          "directory": false,
+          "replacesExisting": false
+        }]
+      })
+    );
+  }
+
+  #[test]
+  fn serialized_action_paths_preserve_native_values() {
+    for (source, destination, shown_source, shown_destination) in [
+      (
+        r"\\?\C:\left\file.txt",
+        r"\\?\UNC\server\share\file.txt",
+        r"C:\left\file.txt",
+        r"\\server\share\file.txt",
+      ),
+      (
+        r"\\?\Volume{abc}\file.txt",
+        "/tmp/file.txt",
+        r"\\?\Volume{abc}\file.txt",
+        "/tmp/file.txt",
+      ),
+    ] {
+      let operation = FileActionOperation {
+        action: FileAction::Recycle,
+        source: Some(PathBuf::from(source)),
+        destination: Some(PathBuf::from(destination)),
+        entry_count: 1,
+        entries: vec![FileActionEntry {
+          action: FileAction::Recycle,
+          source: Some(PathBuf::from(source)),
+          destination: Some(PathBuf::from(destination)),
+          directory: false,
+          replaces_existing: false,
+        }],
+      };
+      let serialized = serde_json::to_value(&operation).unwrap();
+      assert_eq!(serialized["source"], shown_source);
+      assert_eq!(serialized["destination"], shown_destination);
+      assert_eq!(serialized["entries"][0]["source"], shown_source);
+      assert_eq!(serialized["entries"][0]["destination"], shown_destination);
+      assert_eq!(operation.source.as_deref(), Some(Path::new(source)));
+      assert_eq!(operation.destination.as_deref(), Some(Path::new(destination)));
+      assert_eq!(operation.entries[0].source.as_deref(), Some(Path::new(source)));
+      assert_eq!(
+        operation.entries[0].destination.as_deref(),
+        Some(Path::new(destination))
+      );
+    }
   }
 
   #[test]
@@ -2501,7 +2592,9 @@ mod tests {
       assert_eq!(
         serde_json::to_value(entry).unwrap(),
         serde_json::json!({
-            "action": action, "source": from, "destination": to,
+            "action": action,
+            "source": display_path(&from),
+            "destination": display_path(&to),
             "directory": directory, "replacesExisting": false
         })
       );

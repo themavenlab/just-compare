@@ -742,6 +742,40 @@ describe("folder refresh helpers", () => {
     });
   });
 
+  it("maps display paths against extended-length drive and UNC roots", () => {
+    const driveRoots = {
+      left: "\\\\?\\C:\\left",
+      right: "\\\\?\\C:\\right",
+    };
+    expect(
+      affectedFolders(
+        [op({ kind: "move" }, "C:\\left\\a\\one", "C:\\right\\b\\one")],
+        driveRoots,
+      ),
+    ).toEqual({ folders: ["a", "b"], unmapped: 0 });
+    expect(
+      affectedFolders(
+        [
+          op(
+            { kind: "copy" },
+            "\\\\?\\UNC\\server\\left\\a\\one",
+            "\\\\server\\right\\b\\one",
+          ),
+        ],
+        {
+          left: "\\\\server\\left",
+          right: "\\\\?\\UNC\\server\\right",
+        },
+      ),
+    ).toEqual({ folders: ["b"], unmapped: 0 });
+    expect(
+      affectedFolders(
+        [op({ kind: "recycle" }, "\\\\?\\Volume{1}\\a\\one", null)],
+        { left: "\\\\?\\Volume{1}", right: "/other" },
+      ),
+    ).toEqual({ folders: ["a"], unmapped: 0 });
+  });
+
   it("applies removals before upserts and keeps file and folder rows distinct", () => {
     const current = [
       row("a", true, "same"),

@@ -4,6 +4,7 @@ import type {
   FolderRowId,
   LocalOperation,
 } from "../../lib/api";
+import { plainPath } from "../../app/workbench";
 
 export function withoutLinkedSource(
   entries: FolderEntry[],
@@ -165,9 +166,9 @@ export function parentFolderPath(relative: string) {
 }
 
 function relativeFolderOf(absolute: string, roots: FolderRoots): string | null {
-  const path = absolute.replace(/\\/g, "/");
+  const path = plainPath(absolute).replace(/\\/g, "/");
   for (const root of [roots.left, roots.right]) {
-    const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+    const base = plainPath(root).replace(/\\/g, "/").replace(/\/+$/, "");
     if (path === base) return "";
     if (path.startsWith(`${base}/`)) return path.slice(base.length + 1);
   }
@@ -175,7 +176,7 @@ function relativeFolderOf(absolute: string, roots: FolderRoots): string | null {
 }
 
 function parentOfAbsolute(absolute: string) {
-  const path = absolute.replace(/\\/g, "/");
+  const path = plainPath(absolute).replace(/\\/g, "/");
   const slash = path.lastIndexOf("/");
   return slash < 0 ? null : path.slice(0, slash);
 }
