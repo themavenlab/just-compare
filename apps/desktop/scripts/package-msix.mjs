@@ -18,6 +18,11 @@ import {
   tauriConfig,
 } from "./app-config.mjs";
 import {
+  shellExtensionIgnorable,
+  shellExtensionManifestExtensions,
+  shellExtensionNamespaces,
+} from "./shell-extension.mjs";
+import {
   collectWindowsNotices,
   copyWindowsRuntime,
 } from "./windows-distribution.mjs";
@@ -59,22 +64,31 @@ export function msixManifest(version) {
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap10 rescap">
+${shellExtensionNamespaces}
+  IgnorableNamespaces="uap uap10 rescap desktop6 ${shellExtensionIgnorable}">
   <Identity Name="${storeIdentity.name}" Publisher="${storeIdentity.publisher}" Version="${checkedVersion}" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>${xml(productName)}</DisplayName>
     <PublisherDisplayName>${xml(storeIdentity.publisherDisplayName)}</PublisherDisplayName>
     <Logo>Assets\\StoreLogo.png</Logo>
     <Description>Local text and folder comparison and three-way merge.</Description>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
   <Resources><Resource Language="en-us" /></Resources>
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" /></Dependencies>
-  <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
   <Applications>
     <Application Id="App" Executable="${xml(executableName)}" uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
       <uap:VisualElements DisplayName="${xml(productName)}" Description="Local compare and merge."
         BackgroundColor="transparent" Square150x150Logo="Assets\\Square150x150Logo.png" Square44x44Logo="Assets\\Square44x44Logo.png" />
+      <Extensions>
+${shellExtensionManifestExtensions()}
+      </Extensions>
     </Application>
   </Applications>
 </Package>
@@ -103,29 +117,32 @@ async function findMakeAppx() {
   );
 }
 
-export async function packageMsix() {
-  if (process.platform !== "win32")
-    throw new Error("MSIX packaging requires Windows.");
+export async function packageMsix({
+  root = fileURLToPath(new URL("../../../", import.meta.url)),
+  platform = process.platform,
+  run = execFileSync,
+  findTool = findMakeAppx,
+  collectNotices = collectWindowsNotices,
+} = {}) {
+  if (platform !== "win32") throw new Error("MSIX packaging requires Windows.");
   const version = msixVersion(tauriConfig.version);
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
   const host = /^host: (.+)$/m.exec(
-    execFileSync("rustc", ["-vV"], { encoding: "utf8" }),
+    run("rustc", ["-vV"], { encoding: "utf8" }),
   )?.[1];
   if (host !== "x86_64-pc-windows-msvc")
     throw new Error(
       "Store candidate packaging requires the reviewed x64 Windows MSVC toolchain.",
     );
-  const makeappx = await findMakeAppx();
-  execFileSync(
-    process.env.ComSpec ?? "cmd.exe",
-    ["/d", "/s", "/c", "npm run build"],
-    { cwd: root, stdio: "inherit" },
-  );
-  execFileSync("cargo", ["build", "--workspace", "--release", "--locked"], {
+  const makeappx = await findTool();
+  run(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", "npm run build"], {
     cwd: root,
     stdio: "inherit",
   });
-  execFileSync(
+  run("cargo", ["build", "--workspace", "--release", "--locked"], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  run(
     "cargo",
     [
       "build",
@@ -156,8 +173,9 @@ export async function packageMsix() {
       "just-compare.exe",
     ),
     cli: join(root, "target", "release", "compare.exe"),
+    shellExtension: join(root, "target", "release", "compare_shell_ext.dll"),
   });
-  const notices = await collectWindowsNotices(root, staging, host);
+  const notices = await collectNotices(root, staging, host);
   await mkdir(join(staging, "Assets"));
   for (const asset of [
     "StoreLogo.png",
@@ -183,18 +201,18 @@ export async function packageMsix() {
     artifacts,
     `${productSlug}-${version}-windows-x64-${Date.now()}.msix`,
   );
-  execFileSync(makeappx, ["pack", "/v", "/d", staging, "/p", output], {
+  run(makeappx, ["pack", "/v", "/d", staging, "/p", output], {
     stdio: "inherit",
   });
   const sha256 = createHash("sha256")
     .update(await readFile(output))
     .digest("hex");
-  const revision = execFileSync("git", ["rev-parse", "HEAD"], {
+  const revision = run("git", ["rev-parse", "HEAD"], {
     cwd: root,
     encoding: "utf8",
   }).trim();
   const dirty =
-    execFileSync("git", ["status", "--porcelain"], {
+    run("git", ["status", "--porcelain"], {
       cwd: root,
       encoding: "utf8",
     }).trim().length > 0;

@@ -130,6 +130,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "compare-shell-ext"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
 name = "compare-text"
 version = "0.1.0"
 dependencies = [

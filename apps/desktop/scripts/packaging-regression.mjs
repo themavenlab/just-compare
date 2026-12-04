@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import childProcess, { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -14,8 +15,19 @@ import { join } from "node:path";
 import { mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { executableName } from "./app-config.mjs";
-import { msixManifest, msixVersion, storeIdentity } from "./package-msix.mjs";
+import {
+  msixManifest,
+  msixVersion,
+  packageMsix,
+  storeIdentity,
+} from "./package-msix.mjs";
+import {
+  rustShellExtensionConstants,
+  shellExtension,
+} from "./shell-extension.mjs";
 import { copyWindowsRuntime } from "./windows-distribution.mjs";
+
+const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 test("Store versions are strict, bounded and have a reserved zero revision", () => {
   assert.equal(msixVersion("1.2.3"), "1.2.3.0");
@@ -54,6 +66,100 @@ test("manifest preserves Store identity, architecture, language and executable r
   assert.throws(() => msixManifest("1.0.0.1"));
 });
 
+test("manifest registers the modern context-menu handler through a package COM surrogate", () => {
+  const manifest = msixManifest("1.0.0");
+  for (const value of [
+    'xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"',
+    'xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"',
+    'xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"',
+    "com desktop4 desktop5",
+    'Category="windows.fileExplorerContextMenus"',
+    'Category="windows.comServer"',
+    "<com:SurrogateServer",
+  ])
+    assert.ok(manifest.includes(value), value);
+  for (const type of shellExtension.itemTypes) {
+    const block = manifest.split(`<desktop5:ItemType Type="${type}">`)[1];
+    assert.ok(block, `item type ${type}`);
+    for (const { id, clsid } of shellExtension.verbs)
+      assert.ok(
+        block
+          .split("</desktop5:ItemType>")[0]
+          .includes(`<desktop5:Verb Id="${id}" Clsid="${clsid}" />`),
+        `${type} ${id}`,
+      );
+  }
+  for (const { clsid } of shellExtension.verbs)
+    assert.ok(
+      manifest.includes(
+        `<com:Class Id="${clsid}" Path="${shellExtension.dll}" ThreadingModel="STA" />`,
+      ),
+      clsid,
+    );
+});
+
+test("handler identity in the manifest matches the Rust crate", async () => {
+  const rust = await rustShellExtensionConstants(repositoryRoot);
+  assert.equal(rust.dll, shellExtension.dll);
+  assert.deepEqual(
+    [rust.selectClsid, rust.compareClsid],
+    shellExtension.verbs.map(({ clsid }) => clsid),
+  );
+});
+
+test("MSIX builder stages its registered handler and rejects a missing DLL", async () => {
+  const root = await mkdtemp(join(tmpdir(), "just-compare-msix-builder-test-"));
+  const log = mock.method(console, "log", () => {});
+  try {
+    const desktop = join(root, "apps", "desktop", "src-tauri");
+    const desktopRelease = join(desktop, "target", "release");
+    const release = join(root, "target", "release");
+    const icons = join(desktop, "icons");
+    await mkdir(desktopRelease, { recursive: true });
+    await mkdir(release, { recursive: true });
+    await mkdir(icons, { recursive: true });
+    await writeFile(join(desktopRelease, "just-compare.exe"), "desktop");
+    await writeFile(join(release, "compare.exe"), "cli");
+    for (const name of [
+      "StoreLogo.png",
+      "Square44x44Logo.png",
+      "Square150x150Logo.png",
+    ])
+      await writeFile(join(icons, name), "icon");
+    const handler = join(release, "compare_shell_ext.dll");
+    const run = (command, args) => {
+      if (command === "rustc") return "host: x86_64-pc-windows-msvc\n";
+      if (command === "makeappx")
+        writeFileSync(args[args.indexOf("/p") + 1], "msix");
+      if (command === "git") return args[0] === "rev-parse" ? "test\n" : "";
+      return "";
+    };
+    const options = {
+      root,
+      platform: "win32",
+      run,
+      findTool: async () => "makeappx",
+      collectNotices: async () => [],
+    };
+    await assert.rejects(packageMsix(options), { code: "ENOENT" });
+    await writeFile(handler, "handler");
+    await packageMsix(options);
+    const evidence = JSON.parse(log.mock.calls[0].arguments[0]);
+    assert.equal(
+      await readFile(join(evidence.staging, shellExtension.dll), "utf8"),
+      "handler",
+    );
+    assert.ok(
+      (
+        await readFile(join(evidence.staging, "AppxManifest.xml"), "utf8")
+      ).includes(`Path="${shellExtension.dll}"`),
+    );
+  } finally {
+    log.mock.restore();
+    await rm(root, { recursive: true });
+  }
+});
+
 test("payload includes CLI, permits absent MSVC loader, and rejects missing inputs", async () => {
   const root = await mkdtemp(join(tmpdir(), "just-compare-package-test-"));
   try {
@@ -77,6 +183,29 @@ test("payload includes CLI, permits absent MSVC loader, and rejects missing inpu
     assert.equal(
       await readFile(join(options.destination, executableName), "utf8"),
       "synthetic desktop",
+    );
+    await assert.rejects(
+      readFile(join(options.destination, shellExtension.dll)),
+      { code: "ENOENT" },
+    );
+    const handler = join(root, "handler.dll");
+    await writeFile(handler, "synthetic handler");
+    await copyWindowsRuntime({
+      ...options,
+      destination: join(root, "packaged"),
+      shellExtension: handler,
+    });
+    assert.equal(
+      await readFile(join(root, "packaged", shellExtension.dll), "utf8"),
+      "synthetic handler",
+    );
+    await assert.rejects(
+      copyWindowsRuntime({
+        ...options,
+        destination: join(root, "no-handler"),
+        shellExtension: join(root, "missing.dll"),
+      }),
+      { code: "ENOENT" },
     );
     await assert.rejects(
       copyWindowsRuntime({ ...options, cli: join(root, "missing.exe") }),

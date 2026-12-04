@@ -8,6 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { shellExtension } from "./shell-extension.mjs";
 
 export async function copyWindowsRuntime({
   root,
@@ -16,6 +17,7 @@ export async function copyWindowsRuntime({
   destination,
   host,
   executableName,
+  shellExtension: shellExtensionSource,
 }) {
   if (!/^x86_64-pc-windows-(msvc|gnu)$/.test(host))
     throw new Error(`Unsupported Windows packaging host: ${host}`);
@@ -24,6 +26,11 @@ export async function copyWindowsRuntime({
   await mkdir(destination, { recursive: true });
   await cp(desktop, join(destination, executableName));
   await cp(cli, join(destination, "compare.exe"));
+  // Only the packaged build registers the modern context-menu handler.
+  if (shellExtensionSource) {
+    await access(shellExtensionSource);
+    await cp(shellExtensionSource, join(destination, shellExtension.dll));
+  }
   const loader = join(dirname(desktop), "WebView2Loader.dll");
   try {
     await access(loader);

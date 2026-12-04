@@ -492,7 +492,7 @@ export function App() {
         enabled !== null &&
         !(await confirmAction(
           enabled
-            ? `Add ${APP_NAME} right-click commands for this Windows user? Windows 11 shows them under Show more options. No administrator access or file associations are changed.`
+            ? `Add ${APP_NAME} right-click commands for this Windows user? On Windows 11, an installed MSIX package can also show them in the modern menu or App extensions. No administrator access or file associations are changed.`
             : "Remove this installation's Explorer commands and clear its selected compare path? Source files and open tabs are unchanged.",
         ))
       )
