@@ -2270,8 +2270,14 @@ mod tests {
       assert_eq!(serialized["entries"][0]["source"], shown_source);
       assert_eq!(serialized["entries"][0]["destination"], shown_destination);
       assert_eq!(operation.source.as_deref(), Some(Path::new(source)));
-      assert_eq!(operation.destination.as_deref(), Some(Path::new(destination)));
-      assert_eq!(operation.entries[0].source.as_deref(), Some(Path::new(source)));
+      assert_eq!(
+        operation.destination.as_deref(),
+        Some(Path::new(destination))
+      );
+      assert_eq!(
+        operation.entries[0].source.as_deref(),
+        Some(Path::new(source))
+      );
       assert_eq!(
         operation.entries[0].destination.as_deref(),
         Some(Path::new(destination))
