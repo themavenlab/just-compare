@@ -8,6 +8,7 @@ import {
 } from "@codemirror/state";
 import {
   Decoration,
+  type DecorationSet,
   EditorView,
   gutter,
   GutterMarker,
@@ -162,6 +163,19 @@ class CopyArrowSpacer extends GutterMarker {
 }
 
 const copyArrowSpacer = new CopyArrowSpacer();
+const setAlignment = StateEffect.define<DecorationSet>();
+// Mapped through edits so a user edit cannot leave stale positions for gutters.
+const alignmentField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update: (decorations, transaction) => {
+    if (transaction.docChanged)
+      decorations = decorations.map(transaction.changes);
+    for (const effect of transaction.effects)
+      if (effect.is(setAlignment)) decorations = effect.value;
+    return decorations;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 const setCopyMarkers = StateEffect.define<RangeSet<GutterMarker>>();
 const copyMarkerField = StateField.define<RangeSet<GutterMarker>>({
   create: () => RangeSet.empty,
@@ -251,7 +265,6 @@ export function EditorSurface({
   }, [onCopyDirection]);
   const updating = useRef(false);
   const readonly = useRef(new Compartment());
-  const alignment = useRef(new Compartment());
   const copyGutter = useRef(new Compartment());
   const copyGutterEnabled = useRef(false);
   const scrollCallback = useRef(onScroll);
@@ -325,7 +338,7 @@ export function EditorSurface({
             ]),
           ),
           readonly.current.of(EditorState.readOnly.of(disabled)),
-          alignment.current.of([]),
+          alignmentField,
           copyMarkerField,
           copyGutter.current.of([]),
           EditorView.contentAttributes.of({ "aria-label": label }),
@@ -673,10 +686,8 @@ export function EditorSurface({
         ),
       true,
     );
-    const effects = [
-      alignment.current.reconfigure([
-        EditorView.decorations.of(Decoration.set(decorations, true)),
-      ]),
+    const effects: StateEffect<unknown>[] = [
+      setAlignment.of(Decoration.set(decorations, true)),
       setCopyMarkers.of(markers),
     ];
     if (copyEnabled !== copyGutterEnabled.current) {
@@ -703,7 +714,7 @@ export function EditorSurface({
     }
     instance.dispatch({ effects });
     instance.requestMeasure({
-      key: alignment.current,
+      key: alignmentField,
       read: () => instance.scrollDOM.querySelectorAll(".cm-gutters"),
       write: (containers) => {
         if (preserveScroll) {

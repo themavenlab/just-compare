@@ -288,6 +288,9 @@ try {
     .check();
   await rulesDialog.getByLabel("Timestamp tolerance in seconds").fill("3");
   await rulesDialog
+    .getByRole("checkbox", { name: "Compare contents", exact: true })
+    .check();
+  await rulesDialog
     .getByRole("radio", { name: "CRC comparison", exact: true })
     .check();
   await rulesDialog
@@ -460,6 +463,12 @@ try {
     await readFile(join(right, "file02.txt"), "utf8"),
     "batch second\n",
   );
+  await workspace.getByRole("button", { name: "Rules", exact: true }).click();
+  await rulesDialog
+    .getByRole("checkbox", { name: "Compare contents", exact: true })
+    .check();
+  await rulesDialog.getByRole("button", { name: "OK", exact: true }).click();
+  await rulesDialog.waitFor({ state: "detached" });
   await scanFolders();
   await writeFile(join(right, "file00.txt"), original);
   await row("file00.txt")
@@ -548,7 +557,7 @@ try {
     jobId: "compact-scan",
   });
   assert.ok(
-    nativeRows.every(
+    nativeRows.entries.every(
       (entry) =>
         "leftModified" in entry && "rightRelative" in entry && "newer" in entry,
     ),
@@ -562,11 +571,11 @@ try {
     jobId: "compact-crc",
   });
   assert.equal(
-    crcRows.find((entry) => entry.relative === "file00.txt").status,
+    crcRows.entries.find((entry) => entry.relative === "file00.txt").status,
     "same",
   );
   assert.equal(
-    crcRows.find((entry) => entry.relative === "file01.txt").status,
+    crcRows.entries.find((entry) => entry.relative === "file01.txt").status,
     "different",
   );
   const space = await call("disk_space", { path: left });
@@ -589,7 +598,7 @@ try {
     rules: { content: "crc", textRules: { unicodeNormalization: true } },
     jobId: "compact-unicode",
   });
-  const unicodeRow = unicodeRows.find(
+  const unicodeRow = unicodeRows.entries.find(
     (entry) => entry.leftRelative === "\u00e9.txt",
   );
   assert.equal(unicodeRow.rightRelative, "e\u0301.txt");
@@ -604,7 +613,7 @@ try {
     jobId: "compact-version",
   });
   assert.match(
-    versionRows.find((entry) => entry.relative === "invalid.exe").error,
+    versionRows.entries.find((entry) => entry.relative === "invalid.exe").error,
     /version/,
   );
   const plan = await call("preview_local_action", {
@@ -612,9 +621,12 @@ try {
     jobId: "compact-preview",
   });
   const normalizedRoots = await call("normalize_folder_roots", { left, right });
+  const displayRoot = normalizedRoots.left
+    .replace(/^\\\\\?\\UNC\\/i, "\\\\")
+    .replace(/^\\\\\?\\(?=[a-z]:)/i, "");
   assert.equal(
     plan.operations[0].entries[0].destination,
-    join(normalizedRoots.left, "new-directory"),
+    join(displayRoot, "new-directory"),
   );
   const outcomes = await call("execute_local_action", {
     id: plan.id,

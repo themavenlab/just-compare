@@ -186,146 +186,152 @@ export function FolderRulesDialog({
               Align filenames with different Unicode normalization forms
             </label>
           </fieldset>
-          <fieldset>
-            <legend>Compare file attributes</legend>
-            {check("compareArchive", "Archive (Windows)")}
-            {check("compareSystem", "System (Windows)")}
-            {check("compareHidden", "Hidden (Windows)")}
-            {check("compareReadonly", "Read-only")}
-          </fieldset>
+          <div className="rules-column">
+            <fieldset>
+              <legend>Compare file attributes</legend>
+              {check("compareArchive", "Archive (Windows)")}
+              {check("compareSystem", "System (Windows)")}
+              {check("compareHidden", "Hidden (Windows)")}
+              {check("compareReadonly", "Read-only")}
+            </fieldset>
+            <fieldset>
+              <legend>Requires opening files</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={draft.content !== "none"}
+                  onChange={(event) => {
+                    set("content", event.target.checked ? "binary" : "none");
+                    if (!event.target.checked)
+                      set("quickTestPolicy", "requireAll");
+                  }}
+                />
+                Compare contents
+              </label>
+              {(["crc", "binary", "rules"] as const).map((method) => (
+                <label
+                  key={method}
+                  title={
+                    method === "crc"
+                      ? "Compare sizes and IEEE CRC-32 checksums. Collisions are possible; write-safety snapshots always use independent BLAKE3 hashes."
+                      : undefined
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="content-method"
+                    value={method}
+                    checked={draft.content === method}
+                    disabled={draft.content === "none"}
+                    onChange={() => set("content", method)}
+                  />
+                  {method === "crc"
+                    ? "CRC comparison"
+                    : method === "binary"
+                      ? "Binary comparison"
+                      : "Rules-based comparison"}
+                </label>
+              ))}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={draft.quickTestPolicy === "skip"}
+                  disabled={
+                    (draft.quickTest === "none" &&
+                      !draft.compareSize &&
+                      !draft.compareModified) ||
+                    draft.content === "none" ||
+                    draft.quickTestPolicy === "override"
+                  }
+                  onChange={(event) =>
+                    set(
+                      "quickTestPolicy",
+                      event.target.checked ? "skip" : "requireAll",
+                    )
+                  }
+                />
+                Skip if quick tests indicate files are the same
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={draft.quickTestPolicy === "override"}
+                  disabled={
+                    draft.content === "none" || draft.quickTestPolicy === "skip"
+                  }
+                  onChange={(event) =>
+                    set(
+                      "quickTestPolicy",
+                      event.target.checked ? "override" : "requireAll",
+                    )
+                  }
+                />
+                Content comparison overrides quick-test results
+              </label>
+              {check(
+                "executableVersion",
+                "Compare executable versions (Windows)",
+              )}
+              {draft.content === "rules" && (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.textRules.ignoreCase}
+                      onChange={(event) =>
+                        set("textRules", {
+                          ...draft.textRules,
+                          ignoreCase: event.target.checked,
+                        })
+                      }
+                    />
+                    Ignore text case
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.textRules.ignoreWhitespace}
+                      onChange={(event) =>
+                        set("textRules", {
+                          ...draft.textRules,
+                          ignoreWhitespace: event.target.checked,
+                        })
+                      }
+                    />
+                    Ignore whitespace
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.textRules.ignoreLineEndings}
+                      onChange={(event) =>
+                        set("textRules", {
+                          ...draft.textRules,
+                          ignoreLineEndings: event.target.checked,
+                        })
+                      }
+                    />
+                    Ignore EOL style
+                  </label>
+                  <label>
+                    Unimportant patterns
+                    <textarea
+                      value={draft.textRules.unimportant.join("\n")}
+                      onChange={(event) =>
+                        set("textRules", {
+                          ...draft.textRules,
+                          unimportant: event.target.value
+                            .split("\n")
+                            .filter(Boolean),
+                        })
+                      }
+                    />
+                  </label>
+                </>
+              )}
+            </fieldset>
+          </div>
         </div>
-        <fieldset>
-          <legend>Requires opening files</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={draft.content !== "none"}
-              onChange={(event) => {
-                set("content", event.target.checked ? "binary" : "none");
-                if (!event.target.checked) set("quickTestPolicy", "requireAll");
-              }}
-            />
-            Compare contents
-          </label>
-          {(["crc", "binary", "rules"] as const).map((method) => (
-            <label
-              key={method}
-              title={
-                method === "crc"
-                  ? "Compare sizes and IEEE CRC-32 checksums. Collisions are possible; write-safety snapshots always use independent BLAKE3 hashes."
-                  : undefined
-              }
-            >
-              <input
-                type="radio"
-                name="content-method"
-                value={method}
-                checked={draft.content === method}
-                disabled={draft.content === "none"}
-                onChange={() => set("content", method)}
-              />
-              {method === "crc"
-                ? "CRC comparison"
-                : method === "binary"
-                  ? "Binary comparison"
-                  : "Rules-based comparison"}
-            </label>
-          ))}
-          <label>
-            <input
-              type="checkbox"
-              checked={draft.quickTestPolicy === "skip"}
-              disabled={
-                (draft.quickTest === "none" &&
-                  !draft.compareSize &&
-                  !draft.compareModified) ||
-                draft.content === "none" ||
-                draft.quickTestPolicy === "override"
-              }
-              onChange={(event) =>
-                set(
-                  "quickTestPolicy",
-                  event.target.checked ? "skip" : "requireAll",
-                )
-              }
-            />
-            Skip if quick tests indicate files are the same
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={draft.quickTestPolicy === "override"}
-              disabled={
-                draft.content === "none" || draft.quickTestPolicy === "skip"
-              }
-              onChange={(event) =>
-                set(
-                  "quickTestPolicy",
-                  event.target.checked ? "override" : "requireAll",
-                )
-              }
-            />
-            Content comparison overrides quick-test results
-          </label>
-          {check("executableVersion", "Compare executable versions (Windows)")}
-          {draft.content === "rules" && (
-            <>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draft.textRules.ignoreCase}
-                  onChange={(event) =>
-                    set("textRules", {
-                      ...draft.textRules,
-                      ignoreCase: event.target.checked,
-                    })
-                  }
-                />
-                Ignore text case
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draft.textRules.ignoreWhitespace}
-                  onChange={(event) =>
-                    set("textRules", {
-                      ...draft.textRules,
-                      ignoreWhitespace: event.target.checked,
-                    })
-                  }
-                />
-                Ignore whitespace
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={draft.textRules.ignoreLineEndings}
-                  onChange={(event) =>
-                    set("textRules", {
-                      ...draft.textRules,
-                      ignoreLineEndings: event.target.checked,
-                    })
-                  }
-                />
-                Ignore EOL style
-              </label>
-              <label>
-                Unimportant patterns
-                <textarea
-                  value={draft.textRules.unimportant.join("\n")}
-                  onChange={(event) =>
-                    set("textRules", {
-                      ...draft.textRules,
-                      unimportant: event.target.value
-                        .split("\n")
-                        .filter(Boolean),
-                    })
-                  }
-                />
-              </label>
-            </>
-          )}
-        </fieldset>
         <fieldset>
           <legend>Name filters</legend>
           <label>

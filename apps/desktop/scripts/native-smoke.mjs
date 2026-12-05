@@ -465,9 +465,6 @@ try {
     .getByRole("heading", { name: "1 changed regions", exact: true })
     .waitFor();
   await page
-    .getByRole("button", { name: "Refine selected region", exact: true })
-    .click();
-  await page
     .locator('.workspace-slot[aria-hidden="false"]')
     .locator("mark")
     .first()
@@ -786,6 +783,7 @@ try {
     "recent",
     "recentComparisons",
     "recentFolders",
+    "recoverDrafts",
     "sessions",
     "theme",
     "unimportantPatterns",
@@ -834,6 +832,8 @@ try {
   const linkedTarget = join(fixtures, "linked-target");
   await mkdir(linkedTarget);
   await symlink(linkedTarget, join(leftFolder, "linked-entry"), "junction");
+  await writeFile(join(leftFolder, "invalid.exe"), "not an executable");
+  await writeFile(join(rightFolder, "invalid.exe"), "also not one");
   await selectWorkspace(page, "folder");
   await page
     .getByRole("combobox", { name: "left path", exact: true })
@@ -847,6 +847,20 @@ try {
     .getByText("copy.txt", { exact: true })
     .first()
     .waitFor();
+  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  const rulesDialog = page.getByRole("dialog", {
+    name: "Session Settings - Folder Compare",
+    exact: true,
+  });
+  await rulesDialog
+    .getByRole("checkbox", {
+      name: "Compare executable versions (Windows)",
+      exact: true,
+    })
+    .check();
+  await rulesDialog.getByRole("button", { name: "OK", exact: true }).click();
+  await rulesDialog.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Scan folders", exact: true }).click();
   const folderList = page.getByRole("region", {
     name: "Folder comparison entries",
   });
@@ -855,14 +869,17 @@ try {
     ["different.txt", "different"],
     ["left-only.txt", "leftOnly"],
     ["right-only.txt", "rightOnly"],
-    ["linked-entry", "error"],
+    ["linked-entry", "leftOnly"],
+    ["invalid.exe", "error"],
   ]) {
     const row = folderList.locator(`.folder-row[data-relative="${relative}"]`);
     assert.equal(await row.getAttribute("data-status"), status);
     const left = row.locator(".folder-side").nth(0);
     const right = row.locator(".folder-side").nth(1);
-    assert.equal(await left.getAttribute("aria-label"), `Left: ${relative}`);
-    assert.equal(await right.getAttribute("aria-label"), `Right: ${relative}`);
+    const sideLabel = (side) =>
+      new RegExp(`^${side}: ${relative}( \\((file|directory|link)\\))?$`);
+    assert.match(await left.getAttribute("aria-label"), sideLabel("Left"));
+    assert.match(await right.getAttribute("aria-label"), sideLabel("Right"));
     assert.equal(
       await left.locator(".file-name").innerText(),
       status === "rightOnly" ? "" : relative,
@@ -1012,19 +1029,15 @@ try {
   await page.waitForFunction(
     () => !document.querySelector(".new-tab-button")?.disabled,
   );
+  await folderList
+    .locator('.folder-row[data-relative="external-recheck.txt"]')
+    .waitFor();
   assert.match(
     await page
-      .locator('.workspace-slot[aria-hidden="false"] .result-summary')
-      .last()
+      .locator('.workspace-slot[aria-hidden="false"] .status-bar')
       .innerText(),
-    /folder results may be stale/,
-  );
-  assert.equal(
-    await folderList
-      .locator('.folder-row[data-relative="external-recheck.txt"]')
-      .count(),
-    0,
-    "Folder recheck must retain the old listing until a scan refreshes it.",
+    /Folder contents changed on disk and were refreshed/,
+    "Folder recheck refreshes the listing in place.",
   );
   await page.getByRole("button", { name: "Scan folders", exact: true }).click();
   await folderList

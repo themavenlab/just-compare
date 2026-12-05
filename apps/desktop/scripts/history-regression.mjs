@@ -238,41 +238,251 @@ try {
     exact: true,
   });
   await recentHeading.waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.className),
+    "skip-link",
+    "The first Home keyboard stop should bypass repeated navigation.",
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "home-main");
+  const homeLayout = await page.evaluate(() => {
+    const main = document.querySelector(".home-main");
+    const launcher = document.querySelector(".launcher-grid");
+    const history = document.querySelector(".home-panel");
+    return {
+      landmark: document.querySelectorAll("main").length,
+      mainWidth: main?.getBoundingClientRect().width ?? 0,
+      launcherWidth: launcher?.getBoundingClientRect().width ?? 0,
+      historyWidth: history?.getBoundingClientRect().width ?? 0,
+      homeWidth: document.querySelector(".home-screen")?.clientWidth ?? 0,
+      homeHeight: document.querySelector(".home-screen")?.clientHeight ?? 0,
+      historyBottom: history?.getBoundingClientRect().bottom ?? Infinity,
+      historyTop: history?.getBoundingClientRect().top ?? -Infinity,
+      homeBottom:
+        document.querySelector(".home-screen")?.getBoundingClientRect()
+          .bottom ?? 0,
+    };
+  });
+  assert.equal(homeLayout.landmark, 1);
+  assert.ok(
+    homeLayout.historyWidth <= 900,
+    "Recent comparisons should stay in a compact column near each row action.",
+  );
+  assert.ok(
+    homeLayout.launcherWidth <= homeLayout.homeWidth,
+    "Workflow cards should stay within the available Home column.",
+  );
+  assert.ok(homeLayout.historyTop < homeLayout.homeHeight);
+  assert.ok(
+    homeLayout.historyBottom <= homeLayout.homeBottom,
+    "Recent comparisons should be visible without scrolling the Home screen.",
+  );
+
+  const beforeRemoval = await session.call("read_settings");
+  await page
+    .getByRole("button", {
+      name: "Remove recent comparison 1",
+      exact: true,
+    })
+    .click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector(".home-panel [role=status]")
+        ?.textContent?.trim() === "Recent comparison removed.",
+  );
+  assert.equal(
+    (await session.call("read_settings")).recentComparisons.length,
+    19,
+  );
+  await page.getByRole("button", { name: "Undo", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(".home-comparison-list .session-item")
+        .length === 20,
+  );
+  assert.deepEqual(
+    (await session.call("read_settings")).recentComparisons,
+    beforeRemoval.recentComparisons,
+    "Undo should restore the removed entry and original ordering.",
+  );
+
+  await page.getByRole("button", { name: "Clear comparison history" }).click();
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector(".home-panel [role=status]")
+        ?.textContent?.trim() === "Comparison history cleared.",
+  );
+  assert.deepEqual((await session.call("read_settings")).recentComparisons, []);
+  await page.getByRole("button", { name: "Undo", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(".home-comparison-list .session-item")
+        .length === 20,
+  );
+  assert.deepEqual(
+    (await session.call("read_settings")).recentComparisons,
+    beforeRemoval.recentComparisons,
+    "Undo should restore cleared history in its original ordering.",
+  );
+
+  const contrast = async (theme) => {
+    const currentTheme = await page.evaluate(
+      () => document.documentElement.dataset.theme,
+    );
+    if (currentTheme !== theme)
+      await page
+        .getByRole("button", { name: "Toggle theme", exact: true })
+        .click();
+    await page.waitForFunction(
+      (expected) => document.documentElement.dataset.theme === expected,
+      theme,
+    );
+    return page.evaluate(() => {
+      const card = document.querySelector(".workflow-launcher");
+      const description = document.querySelector(".launcher-description");
+      if (
+        !(card instanceof HTMLElement) ||
+        !(description instanceof HTMLElement)
+      )
+        throw new Error("Comparison cards are missing.");
+      const rgb = (color) =>
+        color
+          .match(/[\d.]+/g)
+          ?.slice(0, 3)
+          .map(Number);
+      const luminance = (channels) =>
+        channels
+          .map((channel) => {
+            const value = channel / 255;
+            return value <= 0.04045
+              ? value / 12.92
+              : ((value + 0.055) / 1.055) ** 2.4;
+          })
+          .reduce(
+            (total, channel, index) =>
+              total + channel * [0.2126, 0.7152, 0.0722][index],
+            0,
+          );
+      const foreground = rgb(getComputedStyle(description).color);
+      const background = rgb(getComputedStyle(card).backgroundColor);
+      if (!foreground || !background)
+        throw new Error("Unable to read workflow-card colors.");
+      const light = Math.max(luminance(foreground), luminance(background));
+      const dark = Math.min(luminance(foreground), luminance(background));
+      return {
+        contrast: (light + 0.05) / (dark + 0.05),
+        background: getComputedStyle(card).backgroundColor,
+        color: getComputedStyle(description).color,
+      };
+    });
+  };
+  for (const theme of ["light", "dark"]) {
+    const colors = await contrast(theme);
+    assert.ok(
+      colors.contrast >= 4.5,
+      `${theme} workflow-card description contrast ${colors.contrast}:1 should be at least 4.5:1 (${colors.color} on ${colors.background}).`,
+    );
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const compactLayout = await page.evaluate(() => ({
+    width: innerWidth,
+    height: innerHeight,
+    historyWidth: document.querySelector(".home-panel")?.getBoundingClientRect()
+      .width,
+    launcherWidth: document
+      .querySelector(".launcher-grid")
+      ?.getBoundingClientRect().width,
+    horizontalOverflow:
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth,
+    homeScrollHeight: document.querySelector(".home-screen")?.scrollHeight,
+    homeClientHeight: document.querySelector(".home-screen")?.clientHeight,
+    historyTop: document.querySelector(".home-panel")?.getBoundingClientRect()
+      .top,
+    historyBottom: document
+      .querySelector(".home-panel")
+      ?.getBoundingClientRect().bottom,
+    homeTop: document.querySelector(".home-screen")?.getBoundingClientRect()
+      .top,
+    homeBottom: document.querySelector(".home-screen")?.getBoundingClientRect()
+      .bottom,
+    mainScrollHeight: document.querySelector(".home-main")?.scrollHeight,
+    mainClientHeight: document.querySelector(".home-main")?.clientHeight,
+    listScrollHeight: document.querySelector(".home-comparison-list")
+      ?.scrollHeight,
+    listClientHeight: document.querySelector(".home-comparison-list")
+      ?.clientHeight,
+    sidebarScrollHeight: document.querySelector(".home-sidebar")?.scrollHeight,
+    sidebarClientHeight: document.querySelector(".home-sidebar")?.clientHeight,
+  }));
+  assert.deepEqual([compactLayout.width, compactLayout.height], [1280, 800]);
+  assert.equal(compactLayout.horizontalOverflow, false);
+  assert.ok(compactLayout.historyWidth <= 900);
+  assert.ok(compactLayout.historyTop >= compactLayout.homeTop);
+  assert.ok(compactLayout.listScrollHeight > compactLayout.listClientHeight);
+  assert.ok(compactLayout.mainScrollHeight >= compactLayout.mainClientHeight);
+  assert.equal(compactLayout.homeScrollHeight, compactLayout.homeClientHeight);
+  assert.equal(
+    compactLayout.sidebarScrollHeight,
+    compactLayout.sidebarClientHeight,
+  );
+
   const scrollState = await page.evaluate(() => {
     const list = document.querySelector(".home-comparison-list");
+    const home = document.querySelector(".home-screen");
     const main = document.querySelector(".home-main");
     const heroHeading = document.querySelector(".home-hero h2");
-    const recentHeading = document.querySelector("#recent-heading");
     if (
       !(list instanceof HTMLElement) ||
+      !(home instanceof HTMLElement) ||
       !(main instanceof HTMLElement) ||
-      !(heroHeading instanceof HTMLElement) ||
-      !(recentHeading instanceof HTMLElement)
+      !(heroHeading instanceof HTMLElement)
     )
       throw new Error("The home history layout is missing required elements.");
-    const before = {
-      heroTop: heroHeading.getBoundingClientRect().top,
-      recentTop: recentHeading.getBoundingClientRect().top,
-    };
+    const heroTop = heroHeading.getBoundingClientRect().top;
     list.scrollTop = list.scrollHeight;
     return {
       clientHeight: list.clientHeight,
       scrollHeight: list.scrollHeight,
+      listScrollTop: list.scrollTop,
+      homeScrollTop: home.scrollTop,
+      homeScrollHeight: home.scrollHeight,
+      homeClientHeight: home.clientHeight,
       mainScrollTop: main.scrollTop,
-      heroTop: heroHeading.getBoundingClientRect().top,
-      recentTop: recentHeading.getBoundingClientRect().top,
-      before,
+      heroTop,
+      heroTopAfter: heroHeading.getBoundingClientRect().top,
     };
   });
-  assert.ok(
-    scrollState.scrollHeight > scrollState.clientHeight,
-    "Recent comparisons should scroll internally when history exceeds the visible list.",
-  );
+  assert.ok(scrollState.scrollHeight > scrollState.clientHeight);
+  assert.ok(scrollState.listScrollTop > 0);
+  assert.equal(scrollState.homeScrollHeight, scrollState.homeClientHeight);
+  assert.equal(scrollState.homeScrollTop, 0);
   assert.equal(scrollState.mainScrollTop, 0);
-  assert.equal(scrollState.heroTop, scrollState.before.heroTop);
-  assert.equal(scrollState.recentTop, scrollState.before.recentTop);
+  assert.equal(scrollState.heroTopAfter, scrollState.heroTop);
+  const lastHistory = page
+    .locator(".home-comparison-list .session-open")
+    .last();
+  await lastHistory.scrollIntoViewIfNeeded();
+  assert.ok(
+    await lastHistory.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return element.contains(
+        document.elementFromPoint(
+          bounds.left + bounds.width / 2,
+          bounds.top + bounds.height / 2,
+        ),
+      );
+    }),
+    "The final recent comparison must be reachable by scrolling.",
+  );
   console.log(
-    "Native history regression passed: submission, one/two roots, keyboard picker, unclipped popup, recent-file dropdown, retained stale results, bounded persisted tuples, restart and failed persistence, and contained home-history scrolling.",
+    "Native history regression passed: submission, one/two roots, keyboard picker, unclipped popup, recent-file dropdown, retained stale results, bounded persisted tuples, restart and failed persistence, Home skip navigation, compact visible history layout, contained recent-list scrolling, reversible history updates, and light/dark contrast.",
   );
 } finally {
   if (session) await session.close();

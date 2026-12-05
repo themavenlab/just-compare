@@ -112,6 +112,17 @@ try {
   await browse("right", right);
   await row("left-only.txt").waitFor();
   await idle();
+  await workspace.getByRole("button", { name: "Rules", exact: true }).click();
+  const rulesDialog = page.getByRole("dialog", {
+    name: "Session Settings - Folder Compare",
+    exact: true,
+  });
+  await rulesDialog
+    .getByRole("checkbox", { name: "Compare contents", exact: true })
+    .check();
+  await rulesDialog.getByRole("button", { name: "OK", exact: true }).click();
+  await rulesDialog.waitFor({ state: "detached" });
+  await idle();
   assert.equal(await row("different.js").count(), 0);
   assert.equal(await row("same.txt").count(), 0);
   assert.equal(await row("right-only.txt").count(), 0);
@@ -172,8 +183,8 @@ try {
     await row("nested/different.txt").getAttribute("aria-selected"),
     "false",
   );
-  await row("different.js").locator(".folder-side").first().click();
-  await row("nested/different.txt")
+  await row("nested").locator(".folder-side").first().click();
+  await row("different.js")
     .locator(".folder-side")
     .first()
     .click({ modifiers: ["Shift"] });
@@ -372,7 +383,7 @@ try {
     jobId: "single-right",
   });
   assert.ok(
-    singleRight.every(
+    singleRight.entries.every(
       (entry) => entry.status === "rightOnly" && entry.importance === "unknown",
     ),
   );

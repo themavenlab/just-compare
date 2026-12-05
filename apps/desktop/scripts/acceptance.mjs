@@ -67,9 +67,20 @@ try {
     liveCandidateTimings.push(performance.now() - start);
   }
   const compareCancellationId = "compare-cancel-bench";
+  // Comparisons of near-identical text finish in microseconds, so cancel a
+  // maximally different pair of documents near the 1 MiB limit instead.
+  const cancelLeft = Array.from(
+    { length: 20000 },
+    (_, i) => `${(i * 7919) % 20000} left ${"a".repeat(30)}\n`,
+  ).join("");
+  const cancelRight = Array.from(
+    { length: 20000 },
+    (_, i) => `${(i * 104729) % 20001} right ${"b".repeat(30)}\n`,
+  ).join("");
+  assert.ok(Buffer.byteLength(cancelLeft) <= 1024 * 1024);
   const cancelledComparison = call("compare_text", {
-    left: liveCandidate,
-    right: liveCandidateRight,
+    left: cancelLeft,
+    right: cancelRight,
     options,
     jobId: compareCancellationId,
   });
@@ -93,14 +104,14 @@ try {
     jobId: "folder-bench",
   });
   const scanMs = performance.now() - start;
-  assert.equal(rows.length, 1000);
-  assert.ok(rows.every((row) => row.status === "same"));
+  assert.equal(rows.entries.length, 1000);
+  assert.ok(rows.entries.every((row) => row.status === "same"));
   const cancelStart = performance.now();
   const pending = call("scan_folders", {
     left: a,
     right: b,
     options: { exclude: [] },
-    rules: {},
+    rules: { content: "binary" },
     jobId: "cancel-bench",
   });
   const cancelled = assert.rejects(pending, /cancelled/);
@@ -266,7 +277,7 @@ try {
     .click();
   await session.page
     .getByRole("region", { name: "Folder comparison entries" })
-    .getByLabel("Left: file.txt", { exact: true })
+    .getByLabel("Left: file.txt (file)", { exact: true })
     .getByText("file.txt", { exact: true })
     .waitFor();
   await session.destroy();

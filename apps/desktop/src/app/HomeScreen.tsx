@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../components/icons";
+import { restoreRecentComparisons } from "../features/sessions/historyUndo";
+import type { DraftRecovery, RecentComparison, Settings } from "../lib/api";
 import {
   isSessionWorkflow,
   sessionWorkflow,
@@ -66,9 +68,7 @@ export function HomeScreen({
   openSession: (session: SavedSession) => void;
   savePreferences: () => void;
   saveSessions: (sessions: SavedSession[]) => Promise<boolean>;
-  saveHistory: (
-    comparisons: NonNullable<Settings["recentComparisons"]>,
-  ) => void;
+  saveHistory: (comparisons: RecentComparison[]) => Promise<boolean>;
   recoveries: DraftRecovery[];
   recoveryReady: boolean;
   onSetRecovery: (enabled: boolean) => void;
@@ -84,6 +84,11 @@ export function HomeScreen({
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
   const [base, setBase] = useState("");
+  const [historyUndo, setHistoryUndo] = useState<{
+    before: RecentComparison[];
+    after: RecentComparison[];
+    message: string;
+  } | null>(null);
   const matches = (text: string) =>
     text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
   const recentList = settings.recentComparisons ?? [];
@@ -96,9 +101,14 @@ export function HomeScreen({
   const modeLabel = { text: "Text", folder: "Folder", merge: "Merge" } as const;
   return (
     <section className="home-screen" aria-label="Home">
-      <div className="home-main">
+      <main
+        className="home-main"
+        id="home-main"
+        tabIndex={-1}
+        aria-labelledby="home-heading"
+      >
         <div className="home-hero">
-          <h2>Start a comparison</h2>
+          <h2 id="home-heading">Start a comparison</h2>
           <p>
             Compare files and folders, merge three ways, and review every change
             before anything is written. Everything stays on this computer.
@@ -127,17 +137,58 @@ export function HomeScreen({
             <button
               className="ghost"
               disabled={busy || !ready || !visibleRecent.length}
-              onClick={() =>
-                saveHistory(
-                  recentList.filter(
+              onClick={() => {
+                void (async () => {
+                  const after = recentList.filter(
                     (comparison) => !isSessionWorkflow(comparison.mode),
-                  ),
-                )
-              }
+                  );
+                  if (await saveHistory(after))
+                    setHistoryUndo({
+                      before: recentList,
+                      after,
+                      message: "Comparison history cleared.",
+                    });
+                })();
+              }}
             >
               Clear comparison history
             </button>
           </div>
+          <p
+            className="sr-only"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {historyUndo?.message ?? ""}
+          </p>
+          {historyUndo && (
+            <div className="home-history-feedback">
+              <p>{historyUndo.message}</p>
+              <button
+                onClick={() => {
+                  void (async () => {
+                    const current = settings.recentComparisons ?? [];
+                    const restored = restoreRecentComparisons(
+                      current,
+                      historyUndo.before,
+                      historyUndo.after,
+                    );
+                    if (await saveHistory(restored)) setHistoryUndo(null);
+                  })();
+                }}
+              >
+                Undo
+              </button>
+              <button
+                className="ghost"
+                aria-label="Dismiss undo action"
+                onClick={() => setHistoryUndo(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           <div className="home-comparison-list">
             {!visibleRecent.length && (
               <p className="metadata empty-panel">
@@ -177,9 +228,19 @@ export function HomeScreen({
                       disabled={busy}
                       aria-label={`Remove recent comparison ${index + 1}`}
                       title="Remove history only; source files are not deleted"
-                      onClick={() =>
-                        saveHistory(recentList.filter((_, i) => i !== index))
-                      }
+                      onClick={() => {
+                        void (async () => {
+                          const after = recentList.filter(
+                            (_, i) => i !== index,
+                          );
+                          if (await saveHistory(after))
+                            setHistoryUndo({
+                              before: recentList,
+                              after,
+                              message: "Recent comparison removed.",
+                            });
+                        })();
+                      }}
                     >
                       <Icon name="close" />
                     </button>
@@ -188,7 +249,7 @@ export function HomeScreen({
             )}
           </div>
         </section>
-      </div>
+      </main>
       <aside className="home-sidebar" aria-label="Sessions and recent paths">
         <div className="sidebar-heading">
           <strong>Sessions</strong>

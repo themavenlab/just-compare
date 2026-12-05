@@ -229,6 +229,16 @@ try {
   await openWorkspace(page, "folder");
   await workspace.getByLabel("left path", { exact: true }).fill(left);
   await workspace.getByLabel("right path", { exact: true }).fill(right);
+  await workspace.getByRole("button", { name: "Rules", exact: true }).click();
+  const rulesDialog = page.getByRole("dialog", {
+    name: "Session Settings - Folder Compare",
+    exact: true,
+  });
+  await rulesDialog
+    .getByRole("checkbox", { name: "Compare contents", exact: true })
+    .check();
+  await rulesDialog.getByRole("button", { name: "OK", exact: true }).click();
+  await rulesDialog.waitFor({ state: "detached" });
   await workspace
     .getByRole("button", { name: "Scan folders", exact: true })
     .click();

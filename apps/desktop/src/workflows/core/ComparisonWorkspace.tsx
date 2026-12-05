@@ -1389,9 +1389,10 @@ export function ComparisonWorkspace({
     source: "left" | "right",
     span: DiffSpan,
     singleLine?: number,
+    focusDestination = false,
   ) {
     const destination = source === "left" ? "right" : "left";
-    const focusedSide = activeEditorSide;
+    const focusedSide = focusDestination ? destination : activeEditorSide;
     let text: string;
     if (singleLine === undefined) {
       text = copyRange(
@@ -2761,7 +2762,9 @@ export function ComparisonWorkspace({
                 onCopyDifference={
                   mode === "text" && side !== "base"
                     ? (span, line) =>
-                        void attempt(() => copyDifference(side, span, line))
+                        void attempt(() =>
+                          copyDifference(side, span, line, true),
+                        )
                     : undefined
                 }
                 copyActionsPending={
@@ -5046,9 +5049,14 @@ export function ComparisonWorkspace({
                     type="button"
                     className={`folder-errors${isFilteringErrors ? " active" : ""}`}
                     aria-pressed={isFilteringErrors}
-                    onClick={() =>
-                      setFilter(toggleFolderErrorFilter(filter, previousFilter))
-                    }
+                    onClick={() => {
+                      if (filter !== "error") {
+                        setPreviousFilter(filter);
+                      }
+                      setFilter(
+                        toggleFolderErrorFilter(filter, previousFilter),
+                      );
+                    }}
                     title={
                       isFilteringErrors
                         ? "Clear comparison error filter and restore previous view"

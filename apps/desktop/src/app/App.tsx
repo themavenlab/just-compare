@@ -912,6 +912,11 @@ export function App() {
         <h1>{APP_NAME}</h1>
         <span>Phase 1 / local files</span>
       </header>
+      {active === null && (
+        <a className="skip-link" href="#home-main">
+          Skip to main content
+        </a>
+      )}
       <nav className="menubar" aria-label="Application commands">
         <CommandMenu
           label="File"
@@ -1371,17 +1376,21 @@ export function App() {
             openTab={openTab}
             openSession={openSession}
             saveSessions={saveHomeSessions}
-            saveHistory={(recentComparisons) => {
-              if (!acquire("home-history")) return;
-              void native("write_history", {
-                recentFolders: null,
-                recentComparisons,
-              })
-                .then(() =>
-                  setSettings((prior) => ({ ...prior, recentComparisons })),
-                )
-                .catch((failure) => setError(errorMessage(failure)))
-                .finally(() => release("home-history"));
+            saveHistory={async (recentComparisons) => {
+              if (!acquire("home-history")) return false;
+              try {
+                await native("write_history", {
+                  recentFolders: null,
+                  recentComparisons,
+                });
+                setSettings((prior) => ({ ...prior, recentComparisons }));
+                return true;
+              } catch (failure) {
+                setError(errorMessage(failure));
+                return false;
+              } finally {
+                release("home-history");
+              }
             }}
             savePreferences={() => {
               void native("write_settings", { settings })
