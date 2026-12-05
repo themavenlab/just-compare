@@ -673,7 +673,9 @@ export function FolderView({
           position={{ x: menu.x, y: menu.y }}
           onClose={() => {
             setMenu(null);
-            element.current?.querySelector<HTMLElement>(".virtual")?.focus();
+            element.current
+              ?.querySelector<HTMLElement>(".virtual")
+              ?.focus({ preventScroll: true });
           }}
         />
       )}

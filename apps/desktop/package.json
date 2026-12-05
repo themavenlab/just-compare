@@ -15,6 +15,7 @@
     "test:workflows": "node scripts/workflow-regression.mjs",
     "test:workbench": "node scripts/workbench-regression.mjs",
     "test:home": "node scripts/home-regression.mjs",
+    "test:overlays": "node scripts/overlay-regression.mjs",
     "test:compact": "node scripts/compact-workbench.mjs",
     "test:interactions": "node scripts/interaction-regression.mjs",
     "test:auto-compare": "node scripts/auto-compare-regression.mjs",

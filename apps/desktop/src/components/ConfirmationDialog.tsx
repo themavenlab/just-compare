@@ -12,9 +12,16 @@ export function ConfirmationDialog({
   const messageId = useId();
   useEffect(() => {
     const element = dialog.current;
+    const priorFocus = document.activeElement;
     element?.showModal();
-    element?.querySelector<HTMLButtonElement>("button")?.focus();
-    return () => element?.close();
+    element
+      ?.querySelector<HTMLButtonElement>("button")
+      ?.focus({ preventScroll: true });
+    return () => {
+      element?.close();
+      if (priorFocus instanceof HTMLElement && priorFocus.isConnected)
+        priorFocus.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog

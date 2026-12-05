@@ -21,7 +21,7 @@ export function WorkspaceDialog({
     return () => {
       dialog?.close();
       if (priorFocus instanceof HTMLElement && priorFocus.isConnected)
-        priorFocus.focus();
+        priorFocus.focus({ preventScroll: true });
     };
   }, []);
   return (

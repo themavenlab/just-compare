@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 
 export interface MenuCommand {
@@ -26,24 +26,37 @@ export function CommandMenu({
   const [anchor, setAnchor] = useState(position);
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreTarget = useRef<HTMLElement | null>(null);
-  function clampAnchor(x: number, y: number) {
-    const height = Math.min(
-      commands.length * 22 + 10,
-      window.innerHeight * 0.6,
-    );
-    return {
-      x: Math.max(4, Math.min(x, window.innerWidth - 240)),
-      y: Math.max(4, Math.min(y, window.innerHeight - height - 4)),
+  useLayoutEffect(() => {
+    if (!open) return;
+    function place() {
+      const menu = popup.current;
+      if (!menu) return;
+      const origin = trigger.current?.getBoundingClientRect();
+      const x = position?.x ?? origin?.left ?? 4;
+      const y = position?.y ?? origin?.bottom ?? 4;
+      const bounds = menu.getBoundingClientRect();
+      setAnchor({
+        x: Math.max(4, Math.min(x, window.innerWidth - bounds.width - 4)),
+        y: Math.max(4, Math.min(y, window.innerHeight - bounds.height - 4)),
+      });
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
     };
-  }
+  }, [open, position?.x, position?.y, commands.length]);
   function close(restore = true) {
     setOpen(false);
     onClose?.();
     const target = trigger.current ?? restoreTarget.current;
     restoreTarget.current = null;
-    if (restore) target?.focus();
+    if (restore) target?.focus({ preventScroll: true });
   }
   function focusOutsideMenu(backwards: boolean) {
     const origin = trigger.current ?? restoreTarget.current;
@@ -59,7 +72,7 @@ export function CommandMenu({
     );
     const index = candidates.indexOf(origin);
     const next = candidates[index + (backwards ? -1 : 1)];
-    if (next) next.focus();
+    if (next) next.focus({ preventScroll: true });
     else origin.blur();
   }
   useEffect(() => {
@@ -72,7 +85,9 @@ export function CommandMenu({
           ? document.activeElement
           : null);
     }
-    menu?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    menu
+      ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+      ?.focus({ preventScroll: true });
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && !menu?.contains(event.target)) {
         setOpen(false);
@@ -84,20 +99,7 @@ export function CommandMenu({
     return () => document.removeEventListener("pointerdown", outside);
   }, [open, onClose]);
   return (
-    <div
-      className="command-menu"
-      ref={container}
-      style={
-        position
-          ? {
-              position: "fixed",
-              left: clampAnchor(position.x, position.y).x,
-              top: clampAnchor(position.x, position.y).y,
-              zIndex: 30,
-            }
-          : undefined
-      }
-    >
+    <div className="command-menu" ref={container}>
       {!position && (
         <button
           ref={trigger}
@@ -105,8 +107,6 @@ export function CommandMenu({
           aria-expanded={open}
           title={description ?? `Open ${label} commands`}
           onClick={() => {
-            const box = trigger.current?.getBoundingClientRect();
-            if (box) setAnchor(clampAnchor(box.left, box.bottom));
             setOpen((prior) => !prior);
           }}
         >
@@ -116,14 +116,15 @@ export function CommandMenu({
       )}
       {open && (
         <div
+          ref={popup}
           role="menu"
           aria-label={label}
           className="menu-popup"
-          style={
-            anchor && !position
-              ? { position: "fixed", left: anchor.x, top: anchor.y }
-              : undefined
-          }
+          style={{
+            position: "fixed",
+            left: anchor?.x ?? 4,
+            top: anchor?.y ?? 4,
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();

@@ -23,7 +23,9 @@ import {
 import { CommandMenu } from "../../components/CommandMenu";
 import { Icon } from "../../components/icons";
 import { PathInput } from "../../components/PathInput";
+import { SourceOptionsMenu } from "../../components/SourceOptionsMenu";
 import { ToolButton } from "../../components/ToolButton";
+import { useDisclosureDismissal } from "../../components/useDisclosureDismissal";
 import { VirtualList } from "../../components/VirtualList";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 import {
@@ -433,6 +435,7 @@ export function ComparisonWorkspace({
     "right",
   );
   const rootElement = useRef<HTMLElement>(null);
+  useDisclosureDismissal(rootElement, "details.floating-panel");
   const initialized = useRef(false);
   const revision = useRef(0);
   const activeJob = useRef<string | null>(null);
@@ -551,7 +554,7 @@ export function ComparisonWorkspace({
     );
     if (panel) {
       panel.open = !panel.open;
-      panel.querySelector("summary")?.focus();
+      panel.querySelector("summary")?.focus({ preventScroll: true });
     }
   }
   function sessionCommands() {
@@ -2425,7 +2428,7 @@ export function ComparisonWorkspace({
           );
           if (panel) {
             panel.open = !panel.open;
-            panel.querySelector("summary")?.focus();
+            panel.querySelector("summary")?.focus({ preventScroll: true });
           }
         } else if (name === "legend") setShowLegend((prior) => !prior);
         else if (name === "save-output") void attempt(saveOutput);
@@ -2619,42 +2622,36 @@ export function ComparisonWorkspace({
                   <Icon name="redo" />
                   <span className="btn-text">Redo</span>
                 </button>
-                <details className="file-options">
-                  <summary>
-                    <Icon name="more" />
-                    <span className="btn-text">More</span>
-                  </summary>
-                  <div className="toolbar compact">
-                    <button
-                      disabled={busy || !e.path}
-                      onClick={() =>
-                        void attempt(async () => {
-                          const encoding = window.prompt(
-                            "Encoding label (for example windows-1252 or utf-16le):",
-                          );
-                          if (encoding) await openSide(side, encoding);
-                        })
-                      }
-                    >
-                      Encoding...
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        void attempt(async () => {
-                          if (
-                            await confirmAction(
-                              "Convert to UTF-8 and save to a new file?",
-                            )
+                <SourceOptionsMenu side={side}>
+                  <button
+                    disabled={busy || !e.path}
+                    onClick={() =>
+                      void attempt(async () => {
+                        const encoding = window.prompt(
+                          "Encoding label (for example windows-1252 or utf-16le):",
+                        );
+                        if (encoding) await openSide(side, encoding);
+                      })
+                    }
+                  >
+                    Encoding...
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void attempt(async () => {
+                        if (
+                          await confirmAction(
+                            "Convert to UTF-8 and save to a new file?",
                           )
-                            await saveSide(side, true, true);
-                        })
-                      }
-                    >
-                      UTF-8 copy
-                    </button>
-                  </div>
-                </details>
+                        )
+                          await saveSide(side, true, true);
+                      })
+                    }
+                  >
+                    UTF-8 copy
+                  </button>
+                </SourceOptionsMenu>
               </>
             )}
           </div>

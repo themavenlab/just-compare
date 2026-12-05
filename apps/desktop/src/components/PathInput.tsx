@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { plainPath } from "../app/workbench";
 import { Icon } from "./icons";
 
@@ -27,11 +27,19 @@ export function PathInput({
 }) {
   const id = useId();
   const field = useRef<HTMLDivElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [index, setIndex] = useState(-1);
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [anchor, setAnchor] = useState<{
+    left: number;
+    width: number;
+    maxHeight: number;
+    top?: number;
+    bottom?: number;
+  } | null>(null);
   const noun = kind === "file" ? "files" : "folders";
   const display = kind === "folder" ? plainPath(value) : value;
   const matches = recent
@@ -45,7 +53,23 @@ export function PathInput({
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
-      if (field.current) setAnchor(field.current.getBoundingClientRect());
+      if (!field.current) return;
+      const bounds = field.current.getBoundingClientRect();
+      const below = Math.max(0, window.innerHeight - bounds.bottom - 6);
+      const above = Math.max(0, bounds.top - 6);
+      const upward = below < 200 && above > below;
+      const width = Math.min(
+        Math.max(bounds.width, 240),
+        window.innerWidth - 8,
+      );
+      setAnchor({
+        left: Math.max(4, Math.min(bounds.left, window.innerWidth - width - 4)),
+        width,
+        maxHeight: Math.floor(upward ? above : below),
+        ...(upward
+          ? { bottom: window.innerHeight - bounds.top + 2 }
+          : { top: bounds.bottom + 2 }),
+      });
     };
     place();
     window.addEventListener("resize", place);
@@ -54,6 +78,29 @@ export function PathInput({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!open || active < 0 || !list.current) return;
+    const highlighted = document.getElementById(`${id}-${active}`);
+    if (!highlighted) return;
+    const bounds = highlighted.getBoundingClientRect();
+    const viewport = list.current.getBoundingClientRect();
+    if (bounds.top < viewport.top)
+      list.current.scrollTop += Math.floor(bounds.top - viewport.top);
+    else if (bounds.bottom > viewport.bottom)
+      list.current.scrollTop += Math.ceil(bounds.bottom - viewport.bottom);
+  }, [open, active, id]);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !container.current?.contains(event.target)
+      )
+        setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
   function show(next: boolean) {
@@ -82,13 +129,14 @@ export function PathInput({
   return (
     <div
       className="path-input"
+      ref={container}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) show(false);
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           show(false);
-          input.current?.focus();
+          input.current?.focus({ preventScroll: true });
           event.stopPropagation();
         }
       }}
@@ -139,7 +187,7 @@ export function PathInput({
           disabled={disabled}
           onClick={() => {
             show(!open);
-            input.current?.focus();
+            input.current?.focus({ preventScroll: true });
           }}
         >
           <Icon name="chevronDown" />
@@ -151,14 +199,17 @@ export function PathInput({
           style={
             anchor
               ? {
-                  top: anchor.bottom + 2,
-                  left: anchor.left,
-                  width: anchor.width,
+                  ...anchor,
                 }
               : { visibility: "hidden" }
           }
         >
-          <div role="listbox" aria-label={`Recent ${side} ${noun}`} id={id}>
+          <div
+            ref={list}
+            role="listbox"
+            aria-label={`Recent ${side} ${noun}`}
+            id={id}
+          >
             {matches.map((path, position) => (
               <div className="path-history-row" key={path}>
                 <div
