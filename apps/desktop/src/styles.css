@@ -2788,9 +2788,9 @@ button[aria-pressed="true"] .tool-symbol,
   white-space: nowrap;
 }
 .tool-tooltip {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
+  position: fixed;
+  top: 0;
+  left: 0;
   z-index: 100;
   width: max-content;
   max-width: min(340px, 90vw);
@@ -2802,20 +2802,9 @@ button[aria-pressed="true"] .tool-symbol,
   font-size: 12px;
   line-height: 1.4;
   white-space: normal;
-  transform: translateX(-50%);
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-}
-.tool-group:first-child .tool-tooltip {
-  left: 0;
-  transform: none;
-}
-.tool-group.primary-group .tool-control:last-child .tool-tooltip,
-.tool-group.primary-group .tool-control:nth-last-child(2) .tool-tooltip {
-  right: 0;
-  left: auto;
-  transform: none;
 }
 /* Keyboard focus only: a mouse click must not pin the tooltip after leaving. */
 .tool-control:hover .tool-tooltip,
