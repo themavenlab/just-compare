@@ -41,7 +41,7 @@ export function PathInput({
     bottom?: number;
   } | null>(null);
   const noun = kind === "file" ? "files" : "folders";
-  const display = kind === "folder" ? plainPath(value) : value;
+  const display = plainPath(value);
   const matches = recent
     .filter((path) =>
       plainPath(path).toLocaleLowerCase().includes(filter.toLocaleLowerCase()),
@@ -173,7 +173,7 @@ export function PathInput({
               event.preventDefault();
               const highlighted = open ? matches[active] : undefined;
               if (highlighted !== undefined) select(highlighted);
-              else if (kind === "folder" || display) select(display);
+              else if (kind === "folder" || display) select(value);
             }
           }}
         />

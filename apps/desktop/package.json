@@ -17,6 +17,7 @@
     "test:home": "node scripts/home-regression.mjs",
     "test:overlays": "node scripts/overlay-regression.mjs",
     "test:tooltips": "node scripts/tooltip-regression.mjs",
+    "test:path-input": "node scripts/path-input-regression.mjs",
     "test:compact": "node scripts/compact-workbench.mjs",
     "test:interactions": "node scripts/interaction-regression.mjs",
     "test:auto-compare": "node scripts/auto-compare-regression.mjs",
