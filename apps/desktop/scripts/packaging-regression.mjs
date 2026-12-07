@@ -114,20 +114,14 @@ test("MSIX builder stages its registered handler and rejects a missing DLL", asy
     const desktop = join(root, "apps", "desktop", "src-tauri");
     const desktopRelease = join(desktop, "target", "release");
     const release = join(root, "target", "release");
-    const icons = join(desktop, "icons");
     await mkdir(desktopRelease, { recursive: true });
     await mkdir(release, { recursive: true });
-    await mkdir(icons, { recursive: true });
     await writeFile(join(desktopRelease, "just-compare.exe"), "desktop");
     await writeFile(join(release, "compare.exe"), "cli");
-    for (const name of [
-      "StoreLogo.png",
-      "Square44x44Logo.png",
-      "Square150x150Logo.png",
-    ])
-      await writeFile(join(icons, name), "icon");
     const handler = join(release, "compare_shell_ext.dll");
+    const calls = [];
     const run = (command, args) => {
+      calls.push({ command, args });
       if (command === "rustc") return "host: x86_64-pc-windows-msvc\n";
       if (command === "makeappx")
         writeFileSync(args[args.indexOf("/p") + 1], "msix");
@@ -138,11 +132,12 @@ test("MSIX builder stages its registered handler and rejects a missing DLL", asy
       root,
       platform: "win32",
       run,
-      findTool: async () => "makeappx",
+      findTool: async (name) => name,
       collectNotices: async () => [],
     };
     await assert.rejects(packageMsix(options), { code: "ENOENT" });
     await writeFile(handler, "handler");
+    calls.length = 0;
     await packageMsix(options);
     const evidence = JSON.parse(log.mock.calls[0].arguments[0]);
     assert.equal(
@@ -153,6 +148,51 @@ test("MSIX builder stages its registered handler and rejects a missing DLL", asy
       (
         await readFile(join(evidence.staging, "AppxManifest.xml"), "utf8")
       ).includes(`Path="${shellExtension.dll}"`),
+    );
+    const iconCall = calls.findIndex(
+      ({ command, args }) =>
+        command === "powershell.exe" &&
+        args.some((arg) => arg.endsWith("windows-icons.ps1")),
+    );
+    const resourceCall = calls.findIndex(
+      ({ command, args }) =>
+        command === "powershell.exe" &&
+        args.some((arg) => arg.endsWith("windows-resources.ps1")),
+    );
+    const packCall = calls.findIndex(({ command }) => command === "makeappx");
+    assert.ok(
+      iconCall >= 0 && resourceCall > iconCall && packCall > resourceCall,
+    );
+    assert.equal(
+      calls[resourceCall].args[
+        calls[resourceCall].args.indexOf("-MakePriPath") + 1
+      ],
+      "makepri",
+    );
+    assert.deepEqual(
+      calls.filter(({ command }) =>
+        /signtool|add-appxpackage|import-certificate/i.test(command),
+      ),
+      [],
+    );
+    calls.length = 0;
+    await assert.rejects(
+      packageMsix({
+        ...options,
+        run(command, args) {
+          if (
+            command === "powershell.exe" &&
+            args.some((arg) => arg.endsWith("windows-resources.ps1"))
+          )
+            throw new Error("resource generation failed");
+          return run(command, args);
+        },
+      }),
+      /resource generation failed/,
+    );
+    assert.equal(
+      calls.some(({ command }) => command === "makeappx"),
+      false,
     );
   } finally {
     log.mock.restore();

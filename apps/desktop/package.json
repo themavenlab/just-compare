@@ -8,7 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude scripts/windows-icons.test.mjs",
     "test:native": "node scripts/native-smoke.mjs",
     "test:git": "node scripts/git-smoke.mjs",
     "test:acceptance": "node scripts/acceptance.mjs",
@@ -33,7 +33,7 @@
     "test:folder-save": "node scripts/folder-save-regression.mjs",
     "package:windows": "node scripts/package-windows.mjs",
     "package:msix": "node scripts/package-msix.mjs",
-    "test:packaging": "node --test scripts/packaging-regression.mjs",
+    "test:packaging": "node --test scripts/packaging-regression.mjs scripts/windows-icons.test.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

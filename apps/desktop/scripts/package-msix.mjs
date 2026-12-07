@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   access,
-  cp,
   mkdir,
   mkdtemp,
   readdir,
@@ -95,7 +94,7 @@ ${shellExtensionManifestExtensions()}
 `;
 }
 
-async function findMakeAppx() {
+async function findWindowsSdkTool(name) {
   const sdkRoot = "C:\\Program Files (x86)\\Windows Kits\\10\\bin";
   const versions = (await readdir(sdkRoot, { withFileTypes: true }))
     .filter(
@@ -104,7 +103,7 @@ async function findMakeAppx() {
     .map((entry) => entry.name)
     .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
   for (const version of versions) {
-    const candidate = join(sdkRoot, version, "x64", "makeappx.exe");
+    const candidate = join(sdkRoot, version, "x64", `${name}.exe`);
     try {
       await access(candidate);
       return candidate;
@@ -113,7 +112,7 @@ async function findMakeAppx() {
     }
   }
   throw new Error(
-    "makeappx.exe not found in the Windows SDK. Install the Windows SDK packaging tools.",
+    `${name}.exe not found in the Windows SDK. Install the Windows SDK packaging tools.`,
   );
 }
 
@@ -121,7 +120,7 @@ export async function packageMsix({
   root = fileURLToPath(new URL("../../../", import.meta.url)),
   platform = process.platform,
   run = execFileSync,
-  findTool = findMakeAppx,
+  findTool = findWindowsSdkTool,
   collectNotices = collectWindowsNotices,
 } = {}) {
   if (platform !== "win32") throw new Error("MSIX packaging requires Windows.");
@@ -133,7 +132,8 @@ export async function packageMsix({
     throw new Error(
       "Store candidate packaging requires the reviewed x64 Windows MSVC toolchain.",
     );
-  const makeappx = await findTool();
+  const makeappx = await findTool("makeappx");
+  const makepri = await findTool("makepri");
   run(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", "npm run build"], {
     cwd: root,
     stdio: "inherit",
@@ -176,17 +176,35 @@ export async function packageMsix({
     shellExtension: join(root, "target", "release", "compare_shell_ext.dll"),
   });
   const notices = await collectNotices(root, staging, host);
-  await mkdir(join(staging, "Assets"));
-  for (const asset of [
-    "StoreLogo.png",
-    "Square44x44Logo.png",
-    "Square150x150Logo.png",
-  ])
-    await cp(
-      join(root, "apps", "desktop", "src-tauri", "icons", asset),
-      join(staging, "Assets", asset),
-    );
+  run(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-File",
+      fileURLToPath(new URL("./windows-icons.ps1", import.meta.url)),
+      "-SourcePath",
+      join(root, "apps", "desktop", "src-tauri", "icons", "128x128@2x.png"),
+      "-DestinationPath",
+      join(staging, "Assets"),
+    ],
+    { stdio: "inherit" },
+  );
   await writeFile(join(staging, "AppxManifest.xml"), msixManifest(version));
+  run(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-File",
+      fileURLToPath(new URL("./windows-resources.ps1", import.meta.url)),
+      "-StagingPath",
+      staging,
+      "-MakePriPath",
+      makepri,
+    ],
+    { stdio: "inherit" },
+  );
   await writeFile(
     join(staging, "CLI-README.txt"),
     [
