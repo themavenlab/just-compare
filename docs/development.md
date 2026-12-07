@@ -27,6 +27,10 @@ Run each command after the previous one succeeds. The first build may take sever
 
 If Rust tools are unavailable after installation, restart your terminal or check that `$env:USERPROFILE\.cargo\bin` is on PATH. The Vite development server uses port 1420; avoid stopping a process you do not own.
 
+## Desktop source layout
+
+The React source is in `apps/desktop/src`. The `app/` directory contains the application shell and Home screen; `workflows/` groups the shared comparison workspace and its text and folder views; `components/` contains reusable controls; `features/` contains session helpers; and `lib/` contains shared API and comparison utilities. Tests live alongside their modules. The entry point and shared stylesheet remain at the source root.
+
 ## Validation
 
 Run the checks relevant to your change from the repository root:
