@@ -58,7 +58,7 @@ cargo build --manifest-path apps\desktop\src-tauri\Cargo.toml --locked --feature
 npm run test:native --workspace apps/desktop
 ```
 
-Other native test scripts are listed in [`apps/desktop/package.json`](../apps/desktop/package.json). Run native suites sequentially because they share a WebView2 profile. Set `COMPARE_TEST_DESKTOP` to an alternate embedded-assets executable when necessary.
+Other native test scripts are listed in [`apps/desktop/package.json`](../apps/desktop/package.json). Run native suites sequentially because they share a WebView2 profile. Set `COMPARE_TEST_DESKTOP` to an alternate embedded-assets debug executable built from the current source when necessary. The harness checks for a debug-build marker before launching and verifies each connected instance before controlling its window. This marker is a safeguard against accidentally selecting a production build, not a trust check for an untrusted executable. If startup or cleanup fails, the harness reports it rather than forcibly terminating an unverified process; inspect any remaining test process before removing its temporary data.
 
 ## Windows packaging
 

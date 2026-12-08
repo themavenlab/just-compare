@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod commands;
+#[cfg(debug_assertions)]
+mod test_instance;
 #[cfg(windows)]
 use tauri::Emitter;
 use tauri::Manager;
@@ -100,6 +102,8 @@ fn main() {
     .plugin(tauri_plugin_dialog::init())
     .manage(std::sync::Arc::new(commands::Resources::default()))
     .invoke_handler(tauri::generate_handler![
+      #[cfg(debug_assertions)]
+      test_instance::test_instance_nonce,
       commands::compare_text,
       commands::search_text,
       commands::refine_text,

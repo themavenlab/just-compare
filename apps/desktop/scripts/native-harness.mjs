@@ -1,4 +1,5 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { access } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -6,6 +7,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { productName } from "./app-config.mjs";
+import {
+  assertDebugExecutable,
+  assertTestInstance,
+  closeNative,
+} from "./native-cleanup.mjs";
 
 const workflowLabels = {
   text: "Text Compare",
@@ -111,6 +117,7 @@ export async function launchNative(config, args = [], options = {}) {
       new URL("../src-tauri/target/debug/just-compare.exe", import.meta.url),
     );
   await access(executable);
+  await assertDebugExecutable(executable);
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -122,12 +129,14 @@ export async function launchNative(config, args = [], options = {}) {
     server.close((error) => (error ? reject(error) : resolve())),
   );
   const endpoint = `http://127.0.0.1:${port}`;
+  const nonce = randomUUID();
   const app = spawn(options.launcher ?? executable, args, {
     cwd: options.cwd,
     env: {
       ...process.env,
       COMPARE_TEST_CONFIG: config,
       COMPARE_DESKTOP: executable,
+      COMPARE_TEST_NONCE: nonce,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1`,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -141,24 +150,17 @@ export async function launchNative(config, args = [], options = {}) {
     stderr = (stderr + chunk.toString()).slice(-4000);
   });
   const exited = once(app, "exit");
+  exited.catch(() => {});
   let browser;
+  let verifiedPage;
   const close = async () => {
-    if (browser) await browser.close();
-    if (app.exitCode === null && app.pid) {
-      execFileSync("powershell", [
-        "-NoProfile",
-        "-Command",
-        `
-        $processes = Get-CimInstance Win32_Process;
-        function Stop-OwnedTree([int] $owner) {
-          foreach ($child in $processes | Where-Object { $_.ParentProcessId -eq $owner }) { Stop-OwnedTree $child.ProcessId }
-          try { Stop-Process -Id $owner -ErrorAction Stop }
-          catch { if (Get-CimInstance Win32_Process -Filter "ProcessId = $owner") { throw } }
-        }
-        Stop-OwnedTree ${app.pid}
-      `,
-      ]);
-      await Promise.race([exited, delay(5000)]);
+    try {
+      await closeNative({ page: verifiedPage, browser, exited });
+    } catch (error) {
+      throw new Error(
+        `Native cleanup failed for launcher PID ${app.pid ?? "unavailable"}; inspect any remaining test process.`,
+        { cause: error },
+      );
     }
   };
   try {
@@ -196,6 +198,8 @@ export async function launchNative(config, args = [], options = {}) {
     await page
       .getByRole("heading", { name: productName, exact: true })
       .waitFor({ state: "attached" });
+    await assertTestInstance(page, nonce);
+    verifiedPage = page;
     const call = (command, args = {}) =>
       page.evaluate(
         ({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args),
@@ -243,7 +247,14 @@ export async function launchNative(config, args = [], options = {}) {
       },
     };
   } catch (error) {
-    await close();
+    try {
+      await close();
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        "Native startup and cleanup failed.",
+      );
+    }
     throw error;
   }
 }
