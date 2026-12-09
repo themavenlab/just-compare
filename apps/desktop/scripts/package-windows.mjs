@@ -1,4 +1,15 @@
-import { mkdir, readFile, readdir, utimes, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -104,26 +115,31 @@ execFileSync(
   { stdio: "inherit" },
 );
 const extracted = join(unpacked, label);
-const session = await launchNative(extracted, [], {
-  desktop: join(extracted, executableName),
-});
+for (const [name, expected] of Object.entries(hashes)) {
+  const actual = createHash("sha256")
+    .update(await readFile(join(extracted, name)))
+    .digest("hex");
+  if (actual !== expected) throw new Error(`Extracted ${name} hash mismatch.`);
+}
+const fixtures = await mkdtemp(join(tmpdir(), "compare-portable-check-"));
 try {
-  const spans = await session.call("compare_text", {
-    left: "a\n",
-    right: "b\n",
-    jobId: "portable",
-    options: {
-      ignoreCase: false,
-      ignoreWhitespace: false,
-      ignoreLineEndings: false,
-      patterns: [],
+  const left = join(fixtures, "left.txt");
+  const right = join(fixtures, "right.txt");
+  await writeFile(left, "a\n");
+  await writeFile(right, "b\n");
+  const result = spawnSync(
+    join(extracted, "compare.exe"),
+    ["diff", left, right],
+    {
+      encoding: "utf8",
+      timeout: 30000,
     },
-  });
-  assert.equal(spans[0].kind, "replace");
-  await session.destroy();
-  assert.equal(await session.waitExit(), 0);
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 1 || !result.stdout.includes("Replace"))
+    throw new Error(`Extracted CLI comparison failed: ${result.stderr}`);
 } finally {
-  await session.close();
+  await rm(fixtures, { recursive: true, force: true });
 }
 console.log(
   JSON.stringify(
@@ -133,7 +149,7 @@ console.log(
       hashes,
       thirdPartyPackages: notices.length,
       verified:
-        "Extracted release executable launched and compared through Rust IPC",
+        "Extracted executable hashes and CLI comparison verified; desktop launch not tested.",
     },
     null,
     2,

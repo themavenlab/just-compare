@@ -62,6 +62,12 @@ Other native test scripts are listed in [`apps/desktop/package.json`](../apps/de
 
 ## Windows packaging
 
-`npm run package:msix` builds a fresh unsigned Windows MSIX and a provenance sidecar, including generated icon variants and a Windows resource index. Packaging requires the x64 MSVC Rust toolchain and Windows SDK MakeAppx and MakePri tools. It does not sign, install, or publish the package. A successful build alone does not establish installation, upgrade, certification, or Store delivery.
+`npm run package:msix` builds a fresh unsigned Store-channel Windows MSIX and provenance sidecar in `artifacts/windows/store`, including generated icon variants, a Windows resource index, and the Explorer handler. Packaging requires the x64 MSVC Rust toolchain and Windows SDK MakeAppx and MakePri tools. It does not sign, install, or publish the package.
+
+`npm run package:windows -- -Channel Store` uses the same unsigned pipeline. The default Local channel signs a separate package using an existing matching code-signing certificate; creating one requires `-CreateCertificate`. Local signing also requires SignTool and exports the public certificate, but does not install or change trust. `npm run install:windows` installs only a validated Local artifact; `-TrustCertificate` additionally requires elevation and explicitly changes machine trust. `npm run cleanup:windows -- -WhatIf` previews removal; without `-WhatIf`, it removes the matching sideloaded package. Certificate removal requires an explicit thumbprint and store. These commands refuse Store-installed packages and do not deliberately delete settings, though Windows may remove package-managed data.
+
+Local and Store builds share the product identity, settings, and Explorer registration; a local installation is **not** an isolated development profile. Back up necessary data and disable Explorer integration before changing channels. Review the scripts and artifacts before signing, trusting, installing, or removing anything. A successful build or mocked lifecycle test alone does not establish installation, upgrade, certification, or Store delivery.
+
+The separate `npm run package:windows --workspace apps/desktop` creates a portable archive from previously built release executables. It checks extracted executable hashes and runs a disposable CLI comparison, but does not launch or validate the packaged desktop application.
 
 When a WebView2 loader DLL is included, Windows packages also include its [license notice](../licenses/webview2-loader.txt).

@@ -20,7 +20,11 @@
     "format:check": "prettier --check \"apps/desktop/src/**/*.{ts,tsx,css}\" \"apps/desktop/scripts/*.mjs\" \"apps/desktop/*.{json,ts,html}\" \"apps/desktop/src-tauri/**/*.json\" package.json eslint.config.js",
     "desktop:dev": "npm run tauri --workspace apps/desktop -- dev",
     "desktop:build": "npm run tauri --workspace apps/desktop -- build",
-    "package:msix": "npm run package:msix --workspace apps/desktop"
+    "package:msix": "npm run package:msix --workspace apps/desktop",
+    "package:windows": "powershell.exe -NoProfile -File apps/desktop/scripts/package-windows.ps1",
+    "install:windows": "powershell.exe -NoProfile -File apps/desktop/scripts/install-windows.ps1",
+    "cleanup:windows": "powershell.exe -NoProfile -File apps/desktop/scripts/cleanup-windows.ps1",
+    "test:packaging": "npm run test:packaging --workspace apps/desktop"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

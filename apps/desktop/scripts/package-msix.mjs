@@ -22,32 +22,15 @@ import {
   shellExtensionNamespaces,
 } from "./shell-extension.mjs";
 import {
+  msixVersion,
+  packageChannel,
+  storeIdentity,
+} from "./windows-identity.mjs";
+import {
   collectWindowsNotices,
   copyWindowsRuntime,
 } from "./windows-distribution.mjs";
-
-export const storeIdentity = Object.freeze({
-  name: "TheMavenLab.JustCompare",
-  publisher: "CN=A266218B-395C-4CD1-A1EF-AE4605D7113C",
-  publisherDisplayName: "The Maven Lab",
-  storeId: "9MXXWGZP2CR5",
-});
-
-export function msixVersion(version) {
-  if (
-    typeof version !== "string" ||
-    !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.0)?$/.test(version)
-  )
-    throw new Error(
-      "Store version must be major.minor.build, optionally followed by .0; prereleases and nonzero revisions are not supported.",
-    );
-  const parts = version.split(".").map(Number);
-  if (parts.some((part) => part > 65535) || parts[0] === 0)
-    throw new Error(
-      "MSIX version components must fit 0..65535 and major must be greater than zero.",
-    );
-  return [...parts.slice(0, 3), 0].join(".");
-}
+export { msixVersion, storeIdentity } from "./windows-identity.mjs";
 
 const xml = (value) =>
   value
@@ -65,8 +48,9 @@ export function msixManifest(version) {
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
 ${shellExtensionNamespaces}
-  IgnorableNamespaces="uap uap10 rescap desktop6 ${shellExtensionIgnorable}">
+  IgnorableNamespaces="uap uap5 uap10 rescap desktop6 ${shellExtensionIgnorable}">
   <Identity Name="${storeIdentity.name}" Publisher="${storeIdentity.publisher}" Version="${checkedVersion}" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>${xml(productName)}</DisplayName>
@@ -86,6 +70,11 @@ ${shellExtensionNamespaces}
       <uap:VisualElements DisplayName="${xml(productName)}" Description="Local compare and merge."
         BackgroundColor="transparent" Square150x150Logo="Assets\\Square150x150Logo.png" Square44x44Logo="Assets\\Square44x44Logo.png" />
       <Extensions>
+        <uap5:Extension Category="windows.appExecutionAlias">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="${xml(executableName)}" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
 ${shellExtensionManifestExtensions()}
       </Extensions>
     </Application>
@@ -116,13 +105,17 @@ async function findWindowsSdkTool(name) {
   );
 }
 
-export async function packageMsix({
-  root = fileURLToPath(new URL("../../../", import.meta.url)),
-  platform = process.platform,
-  run = execFileSync,
-  findTool = findWindowsSdkTool,
-  collectNotices = collectWindowsNotices,
-} = {}) {
+export async function packageMsix(options = {}) {
+  if (typeof options === "string") options = { channel: options };
+  const {
+    channel = "Store",
+    root = fileURLToPath(new URL("../../../", import.meta.url)),
+    platform = process.platform,
+    run = execFileSync,
+    findTool = findWindowsSdkTool,
+    collectNotices = collectWindowsNotices,
+  } = options;
+  packageChannel(["--channel", channel]);
   if (platform !== "win32") throw new Error("MSIX packaging requires Windows.");
   const version = msixVersion(tauriConfig.version);
   const host = /^host: (.+)$/m.exec(
@@ -155,7 +148,7 @@ export async function packageMsix({
     ],
     { cwd: root, stdio: "inherit" },
   );
-  const artifacts = join(root, "artifacts");
+  const artifacts = join(root, "artifacts", "windows", channel.toLowerCase());
   await mkdir(artifacts, { recursive: true });
   const staging = await mkdtemp(join(artifacts, "msix-staging-"));
   const loaderAvailable = await copyWindowsRuntime({
@@ -235,6 +228,11 @@ export async function packageMsix({
       encoding: "utf8",
     }).trim().length > 0;
   const evidence = {
+    schemaVersion: 1,
+    channel,
+    signed: false,
+    identifier: storeIdentity.name,
+    publisher: storeIdentity.publisher,
     output,
     staging,
     version,
@@ -248,11 +246,17 @@ export async function packageMsix({
       "Package creation only; installation, certification and Store delivery remain unverified.",
   };
   await writeFile(`${output}.json`, JSON.stringify(evidence, null, 2));
+  if (channel === "Local")
+    await writeFile(
+      join(artifacts, "latest-unsigned.json"),
+      JSON.stringify(evidence, null, 2),
+    );
   console.log(JSON.stringify(evidence, null, 2));
+  return evidence;
 }
 
 if (
   process.argv[1] &&
   pathToFileURL(resolve(process.argv[1])).href === import.meta.url
 )
-  await packageMsix();
+  await packageMsix(packageChannel(process.argv.slice(2)));

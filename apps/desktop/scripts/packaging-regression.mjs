@@ -59,6 +59,10 @@ test("manifest preserves Store identity, architecture, language and executable r
     'Language="en-us"',
     'MinVersion="10.0.19041.0"',
     "runFullTrust",
+    "unvirtualizedResources",
+    "<desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>",
+    'Category="windows.appExecutionAlias"',
+    `Alias="${executableName}"`,
     "Assets\\Square44x44Logo.png",
     "Assets\\Square150x150Logo.png",
   ])

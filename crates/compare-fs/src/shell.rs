@@ -159,6 +159,8 @@ mod windows {
     RegKey,
   };
 
+  const APP_ICON: &[u8] = include_bytes!("icon.ico");
+
   const VERBS: [&str; 3] = ["select", "compare", "open"];
   // Folder-background verbs receive the open folder through %V rather than %1.
   // Explorer omits background verbs that declare MultiSelectModel.
@@ -230,6 +232,7 @@ mod windows {
     let result = registration_at(
       &root,
       &base,
+      config,
       executable,
       if refresh { Some(true) } else { enabled },
       selection.as_ref(),
@@ -266,13 +269,44 @@ mod windows {
     Ok(result)
   }
 
+  fn packaged_alias_path(executable: &str) -> Option<String> {
+    let path = Path::new(executable);
+    let is_windows_apps = path
+      .components()
+      .any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps"));
+    if !is_windows_apps {
+      return None;
+    }
+    let file_name = path.file_name()?;
+    let local_app_data = std::env::var_os("LOCALAPPDATA")?;
+    let alias = Path::new(&local_app_data)
+      .join("Microsoft")
+      .join("WindowsApps")
+      .join(file_name);
+    let alias_str = alias.to_str()?;
+    if alias_str.contains(['"', '\0', '%']) {
+      return None;
+    }
+    Some(alias_str.to_owned())
+  }
+
   fn registration_at(
     root: &RegKey,
     base: &str,
+    config: &Path,
     executable: &str,
     enabled: Option<bool>,
     selection: Option<&(String, bool)>,
   ) -> Result<bool, FileError> {
+    let alias = packaged_alias_path(executable);
+    let launch_target = alias.as_deref().unwrap_or(executable);
+    let launch_path = shell_path(launch_target);
+    let icon_file = config.join("app-icon.ico");
+    let icon_value = if alias.is_some() {
+      format!("\"{}\"", shell_path(&icon_file.to_string_lossy()))
+    } else {
+      format!("\"{launch_path}\",0")
+    };
     // Check every legacy/current key before changing any of them.
     for (class, _, _) in CLASSES {
       for action in VERBS {
@@ -280,7 +314,10 @@ mod windows {
         match root.open_subkey_with_flags(path, KEY_READ) {
           Ok(key) => {
             let owner: String = key.get_value("JustCompareOwner")?;
-            if owner != executable {
+            let matches = owner == executable
+              || owner == launch_target
+              || packaged_alias_path(&owner).as_deref() == Some(launch_target);
+            if !matches {
               return Err(FileError("Shell entries belong to another executable. Remove them from that installation first.".into()));
             }
           }
@@ -289,7 +326,10 @@ mod windows {
         }
       }
     }
-    let launch_path = shell_path(executable);
+    if alias.is_some() && enabled == Some(true) {
+      std::fs::create_dir_all(config)?;
+      std::fs::write(&icon_file, APP_ICON)?;
+    }
     let mut complete = true;
     for (class, directory, argument) in CLASSES {
       let kind = if directory { "folder" } else { "file" };
@@ -341,9 +381,9 @@ mod windows {
             let old_path = format!(r"{base}\{class}\shell\CompareWorkbench.{action}");
             let _ = root.delete_subkey_all(&old_path);
             let (key, _) = root.create_subkey(&path)?;
-            key.set_value("JustCompareOwner", &executable)?;
+            key.set_value("JustCompareOwner", &launch_target)?;
             key.set_value("", &title)?;
-            key.set_value("Icon", &format!("\"{launch_path}\",0"))?;
+            key.set_value("Icon", &icon_value)?;
             if background {
               remove(&key, "MultiSelectModel")?;
             } else {
@@ -382,6 +422,13 @@ mod windows {
         }
       }
     }
+    if alias.is_some() && enabled == Some(false) {
+      match std::fs::remove_file(&icon_file) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+      }
+    }
     Ok(enabled.unwrap_or(complete))
   }
 
@@ -390,12 +437,14 @@ mod windows {
     use super::*;
     #[test]
     fn scoped_registration_is_quoted_owned_and_removable() {
+      let config_dir = tempfile::tempdir().unwrap();
+      let config = config_dir.path();
       let root = RegKey::predef(HKEY_CURRENT_USER);
       let base = format!(r"Software\JustCompare\Tests\unit-{}", std::process::id());
       let exe = r"\\?\C:\Synthetic Folder\Unicode-é\just-compare.exe";
-      assert!(!registration_at(&root, &base, exe, None, None).unwrap());
-      assert!(registration_at(&root, &base, exe, Some(true), None).unwrap());
-      assert!(registration_at(&root, &base, exe, None, None).unwrap());
+      assert!(!registration_at(&root, &base, config, exe, None, None).unwrap());
+      assert!(registration_at(&root, &base, config, exe, Some(true), None).unwrap());
+      assert!(registration_at(&root, &base, config, exe, None, None).unwrap());
       let key = root
         .open_subkey(format!(r"{base}\*\shell\JustCompare.compare\command"))
         .unwrap();
@@ -425,7 +474,7 @@ mod windows {
         .get_value::<String, _>("LegacyDisable")
         .is_ok());
       let selected = (r"C:\Fixtures\left & café.txt".into(), false);
-      registration_at(&root, &base, exe, Some(true), Some(&selected)).unwrap();
+      registration_at(&root, &base, config, exe, Some(true), Some(&selected)).unwrap();
       assert_eq!(
         menu("*", "compare").get_value::<String, _>("").unwrap(),
         "Compare to left && café.txt"
@@ -437,7 +486,7 @@ mod windows {
         .get_value::<String, _>("LegacyDisable")
         .is_ok());
       let folder = (r"C:\Fixtures\left folder".into(), true);
-      registration_at(&root, &base, exe, Some(true), Some(&folder)).unwrap();
+      registration_at(&root, &base, config, exe, Some(true), Some(&folder)).unwrap();
       assert!(menu("*", "compare")
         .get_value::<String, _>("LegacyDisable")
         .is_ok());
@@ -480,35 +529,35 @@ mod windows {
         .unwrap()
         .set_value("MultiSelectModel", &"Single")
         .unwrap();
-      assert!(!registration_at(&root, &base, exe, None, Some(&folder)).unwrap());
-      registration_at(&root, &base, exe, Some(true), Some(&folder)).unwrap();
-      assert!(registration_at(&root, &base, exe, None, Some(&folder)).unwrap());
+      assert!(!registration_at(&root, &base, config, exe, None, Some(&folder)).unwrap());
+      registration_at(&root, &base, config, exe, Some(true), Some(&folder)).unwrap();
+      assert!(registration_at(&root, &base, config, exe, None, Some(&folder)).unwrap());
       let drive = (r"\\?\C:\".into(), true);
-      registration_at(&root, &base, exe, Some(true), Some(&drive)).unwrap();
+      registration_at(&root, &base, config, exe, Some(true), Some(&drive)).unwrap();
       assert_eq!(
         background("compare").get_value::<String, _>("").unwrap(),
         r"Compare to C:\"
       );
-      registration_at(&root, &base, exe, Some(true), Some(&selected)).unwrap();
+      registration_at(&root, &base, config, exe, Some(true), Some(&selected)).unwrap();
       assert!(background("compare")
         .get_value::<String, _>("LegacyDisable")
         .is_ok());
-      registration_at(&root, &base, exe, Some(true), Some(&folder)).unwrap();
+      registration_at(&root, &base, config, exe, Some(true), Some(&folder)).unwrap();
       let (legacy, _) = root
         .create_subkey(format!(r"{base}\*\shell\JustCompare.open"))
         .unwrap();
       legacy.set_value("JustCompareOwner", &exe).unwrap();
-      assert!(!registration_at(&root, &base, exe, None, Some(&folder)).unwrap());
-      registration_at(&root, &base, exe, Some(true), None).unwrap();
+      assert!(!registration_at(&root, &base, config, exe, None, Some(&folder)).unwrap());
+      registration_at(&root, &base, config, exe, Some(true), None).unwrap();
       assert!(root
         .open_subkey(format!(r"{base}\*\shell\JustCompare.open"))
         .is_err());
       assert!(menu("*", "compare")
         .get_value::<String, _>("LegacyDisable")
         .is_ok());
-      assert!(registration_at(&root, &base, r"C:\another.exe", Some(false), None).is_err());
-      assert!(!registration_at(&root, &base, exe, Some(false), None).unwrap());
-      assert!(!registration_at(&root, &base, exe, None, None).unwrap());
+      assert!(registration_at(&root, &base, config, r"C:\another.exe", Some(false), None).is_err());
+      assert!(!registration_at(&root, &base, config, exe, Some(false), None).unwrap());
+      assert!(!registration_at(&root, &base, config, exe, None, None).unwrap());
       root.delete_subkey_all(base).unwrap();
     }
 
@@ -523,6 +572,153 @@ mod windows {
         r"\\server\share\Compare.exe"
       );
       assert_eq!(shell_path(r"C:\Compare.exe"), r"C:\Compare.exe");
+    }
+
+    #[test]
+    fn packaged_execution_alias_resolves_and_updates_across_package_versions() {
+      let config_dir = tempfile::tempdir().unwrap();
+      let config = config_dir.path();
+      let root = RegKey::predef(HKEY_CURRENT_USER);
+      let base = format!(
+        r"Software\JustCompare\Tests\packaged-{}",
+        std::process::id()
+      );
+      let local_app_data =
+        std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA required for test");
+      let local_dir = Path::new(&local_app_data);
+      let expected_alias = local_dir
+        .join("Microsoft")
+        .join("WindowsApps")
+        .join("Just Compare.exe");
+      let expected_alias_str = expected_alias.to_str().unwrap();
+
+      let v1_exe = r"\\?\C:\Program Files\WindowsApps\TheMavenLab.JustCompare_1.0.0.0_x64__4fgrdp6hcpqfj\Just Compare.exe";
+      let v2_exe = r"\\?\C:\Program Files\WindowsApps\TheMavenLab.JustCompare_1.0.1.0_x64__4fgrdp6hcpqfj\Just Compare.exe";
+
+      assert_eq!(
+        packaged_alias_path(v1_exe).as_deref(),
+        Some(expected_alias_str)
+      );
+      assert_eq!(
+        packaged_alias_path(v2_exe).as_deref(),
+        Some(expected_alias_str)
+      );
+      assert_eq!(packaged_alias_path(r"C:\Tools\Just Compare.exe"), None);
+
+      // Upgrade existing executable-owned entries to the stable alias.
+      let legacy_base = format!("{base}-legacy");
+      let legacy_exe = r"C:\Tools\Just Compare.exe";
+      assert!(registration_at(&root, &legacy_base, config, legacy_exe, Some(true), None).unwrap());
+      for (class, _, _) in CLASSES {
+        for action in ["select", "compare"] {
+          let key = root
+            .open_subkey_with_flags(
+              format!(r"{legacy_base}\{class}\shell\JustCompare.{action}"),
+              winreg::enums::KEY_WRITE,
+            )
+            .unwrap();
+          key.set_value("JustCompareOwner", &v1_exe).unwrap();
+        }
+      }
+      assert!(registration_at(&root, &legacy_base, config, v2_exe, Some(true), None).unwrap());
+      assert!(!registration_at(&root, &legacy_base, config, v2_exe, Some(false), None).unwrap());
+      root.delete_subkey_all(&legacy_base).unwrap();
+
+      // Register v1
+      assert!(registration_at(&root, &base, config, v1_exe, Some(true), None).unwrap());
+      assert!(registration_at(&root, &base, config, v1_exe, None, None).unwrap());
+
+      // Command and owner must use the execution alias, not the inaccessible WindowsApps path
+      let command_key = root
+        .open_subkey(format!(r"{base}\*\shell\JustCompare.select\command"))
+        .unwrap();
+      let command: String = command_key.get_value("").unwrap();
+      assert!(
+        command.starts_with(&format!("\"{expected_alias_str}\"")),
+        "Command must target the execution alias: {command}"
+      );
+      let owner_key = root
+        .open_subkey(format!(r"{base}\*\shell\JustCompare.select"))
+        .unwrap();
+      let owner: String = owner_key.get_value("JustCompareOwner").unwrap();
+      assert_eq!(owner, expected_alias_str);
+
+      // Icon must target the unvirtualized app-icon.ico in config
+      let icon_file = config.join("app-icon.ico");
+      assert!(
+        icon_file.exists(),
+        "app-icon.ico must be written to config for packaged app"
+      );
+      let icon_val: String = owner_key.get_value("Icon").unwrap();
+      let expected_icon = format!("\"{}\"", shell_path(&icon_file.to_string_lossy()));
+      assert_eq!(icon_val, expected_icon);
+
+      // Version update to v2 must be allowed and not report ownership mismatch
+      assert!(registration_at(&root, &base, config, v2_exe, Some(true), None).unwrap());
+      assert!(registration_at(&root, &base, config, v2_exe, None, None).unwrap());
+
+      // Remove integration from v2
+      assert!(!registration_at(&root, &base, config, v2_exe, Some(false), None).unwrap());
+      assert!(!registration_at(&root, &base, config, v2_exe, None, None).unwrap());
+      assert!(
+        !icon_file.exists(),
+        "app-icon.ico must be removed on unregister"
+      );
+      root.delete_subkey_all(&base).unwrap();
+    }
+
+    #[test]
+    fn packaged_icon_write_failure_does_not_create_registration() {
+      let config_dir = tempfile::tempdir().unwrap();
+      let config = config_dir.path().join("not-a-directory");
+      std::fs::write(&config, b"file").unwrap();
+      let root = RegKey::predef(HKEY_CURRENT_USER);
+      let base = format!(
+        r"Software\JustCompare\Tests\icon-error-{}",
+        std::process::id()
+      );
+      let exe = r"C:\Program Files\WindowsApps\TheMavenLab.JustCompare_1.0.0.0_x64__4fgrdp6hcpqfj\Just Compare.exe";
+      assert!(registration_at(&root, &base, &config, exe, Some(true), None).is_err());
+      assert!(root.open_subkey(&base).is_err());
+    }
+
+    #[test]
+    fn packaged_icon_is_preserved_if_registration_belongs_to_another_executable() {
+      let config_dir = tempfile::tempdir().unwrap();
+      let config = config_dir.path();
+      let root = RegKey::predef(HKEY_CURRENT_USER);
+      let base = format!(
+        r"Software\JustCompare\Tests\icon-owner-{}",
+        std::process::id()
+      );
+      let old_exe = r"C:\Tools\Other.exe";
+      let packaged_exe = r"C:\Program Files\WindowsApps\TheMavenLab.JustCompare_1.0.0.0_x64__4fgrdp6hcpqfj\Just Compare.exe";
+      assert!(registration_at(&root, &base, config, old_exe, Some(true), None).unwrap());
+      let icon = config.join("app-icon.ico");
+      std::fs::write(&icon, b"preserve").unwrap();
+      assert!(registration_at(&root, &base, config, packaged_exe, Some(true), None).is_err());
+      assert!(registration_at(&root, &base, config, packaged_exe, Some(false), None).is_err());
+      assert_eq!(std::fs::read(&icon).unwrap(), b"preserve");
+      assert!(!registration_at(&root, &base, config, old_exe, Some(false), None).unwrap());
+      root.delete_subkey_all(&base).unwrap();
+    }
+
+    #[test]
+    fn packaged_icon_removal_failure_is_reported() {
+      let config_dir = tempfile::tempdir().unwrap();
+      let config = config_dir.path();
+      let root = RegKey::predef(HKEY_CURRENT_USER);
+      let base = format!(
+        r"Software\JustCompare\Tests\icon-remove-{}",
+        std::process::id()
+      );
+      let exe = r"C:\Program Files\WindowsApps\TheMavenLab.JustCompare_1.0.0.0_x64__4fgrdp6hcpqfj\Just Compare.exe";
+      assert!(registration_at(&root, &base, config, exe, Some(true), None).unwrap());
+      let icon = config.join("app-icon.ico");
+      std::fs::remove_file(&icon).unwrap();
+      std::fs::create_dir(&icon).unwrap();
+      assert!(registration_at(&root, &base, config, exe, Some(false), None).is_err());
+      root.delete_subkey_all(&base).unwrap();
     }
   }
 }
