@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to Just Compare.
+description: Share a task you want to do in Just Compare and what makes it difficult.
 title: "[Feature]: "
 body:
   - type: markdown
@@ -8,30 +8,34 @@ body:
         Issues and attachments are public. Search existing issues first and use synthetic examples.
         Do not include private documents, paths, credentials, recovery drafts, or unredacted screenshots or logs.
         For security concerns or sensitive information, email [compare@themavenlab.org](mailto:compare@themavenlab.org) instead.
-        Submitting a request does not guarantee implementation or a response deadline.
+        Feature requests help us understand user needs; submitting one does not guarantee implementation or a response deadline.
   - type: textarea
-    id: problem
+    id: goal
     attributes:
-      label: Problem or use case
-      description: What are you trying to accomplish, and what makes it difficult today?
+      label: What are you trying to do?
+      description: What are you trying to accomplish in Just Compare?
+      placeholder: "For example, compare two folders and copy only the files that changed."
     validations:
       required: true
+  - type: textarea
+    id: difficulty
+    attributes:
+      label: What is difficult or missing today?
+      description: Explain what slows you down or prevents you from completing that task. No technical diagnosis is needed.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would you like to be able to do?
+      description: If you have an idea, describe the outcome from your point of view. You do not need to design a solution.
   - type: textarea
     id: workaround
     attributes:
-      label: Current workaround
-      description: How do you handle this today, if at all?
-    validations:
-      required: true
-  - type: textarea
-    id: improvement
-    attributes:
-      label: Suggested improvement
-      description: What would help? A detailed implementation design is not required.
-    validations:
-      required: true
+      label: How do you handle this today?
+      description: Share a workaround or alternative if you have one.
   - type: textarea
     id: context
     attributes:
       label: Additional context
-      description: Optionally describe the affected workflow or add a synthetic example.
+      description: Add a short example or any other detail that may help us understand your workflow.
