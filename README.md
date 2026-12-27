@@ -1,16 +1,95 @@
 # Just Compare
 
-Just Compare is a local-first desktop application for comparing text and folders and merging changes. It includes a command-line interface and optional Windows Explorer integration.
+**A clearer way to compare files and folders—and merge changes—on Windows.**
 
-The application targets Windows. Builds and tests on other platforms have not been certified.
+Just Compare is free, local-first, and private by design. Compare text, review folder differences, or resolve three-way merges without uploading files or creating an account.
 
-## Development
+<p>
+  <a href="https://apps.microsoft.com/detail/9MXXWGZP2CR5"><strong>Get it from the Microsoft Store</strong></a>
+  ·
+  <a href="https://just-compare.themavenlab.org">Explore the website</a>
+</p>
 
-See the [local development guide](docs/development.md) for prerequisites, setup, and validation commands. Contributions are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+![Just Compare text comparison workspace](https://just-compare.themavenlab.org/screenshots/02-text.png)
+
+## Made for review
+
+| Workspace          | What you can do                                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Text Compare**   | Review aligned text with line and character differences, edit drafts, find and replace, copy regions, and undo or redo edits. |
+| **Folder Compare** | Compare local folder trees, filter changed or one-sided files, adjust comparison rules, and inspect file pairs.               |
+| **3-Way Merge**    | Combine base, left, and right versions, resolve conflicts explicitly, and save a reviewed final output.                       |
+
+Every change stays visible in context. Comparing never modifies your files, and folder copy, move, and recycle operations show a preview before anything is written.
+
+## See it in action
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://just-compare.themavenlab.org/screenshots/04-folders.png"><img src="https://just-compare.themavenlab.org/screenshots/04-folders.png" alt="Paired folder trees showing changed, matching and one-sided files"></a><br><sub><b>Folders.</b> Changed, matching and one-sided files side by side.</sub></td>
+    <td width="50%"><a href="https://just-compare.themavenlab.org/screenshots/05-preview.png"><img src="https://just-compare.themavenlab.org/screenshots/05-preview.png" alt="Preview of planned copy and replacement operations"></a><br><sub><b>Preview.</b> Review every planned change before applying it.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://just-compare.themavenlab.org/screenshots/06-merge.png"><img src="https://just-compare.themavenlab.org/screenshots/06-merge.png" alt="Three-way merge showing base, left and right versions"></a><br><sub><b>Merge.</b> Resolve conflicts explicitly before saving.</sub></td>
+    <td width="50%"><a href="https://just-compare.themavenlab.org/screenshots/01-home.png"><img src="https://just-compare.themavenlab.org/screenshots/01-home.png" alt="Just Compare home screen with recent comparisons"></a><br><sub><b>Home.</b> Start a comparison or reopen a recent one.</sub></td>
+  </tr>
+</table>
+
+## Built for your desktop
+
+- Local processing with no account, file uploads, or app telemetry
+- Named sessions and recent comparisons stored on your computer
+- Optional draft recovery, disabled by default
+- Windows Explorer integration in supported packages
+- A command-line executable for text, folder, merge, and Git workflows
+
+## Get Just Compare
+
+Download the app from the [Microsoft Store](https://apps.microsoft.com/detail/9MXXWGZP2CR5).
+
+**Requirements:** Windows 10 build 19041 or later, or Windows 11 (x64), with the Microsoft Edge WebView2 Evergreen Runtime.
+
+**Current limits:** text inputs up to 1 MiB and 20,000 lines per side; folder scans up to 10,000 entries per root and 100 MiB per file.
+
+File operations are not transactions. Keep backups of important files and review each preview before approving it.
+
+## Command-line interface
+
+The repository includes a command-line executable for common text, folder and merge operations:
+
+```powershell
+cargo run -p compare-cli -- diff LEFT RIGHT
+cargo run -p compare-cli -- folder LEFT RIGHT
+cargo run -p compare-cli -- merge BASE LEFT RIGHT NEW_OUTPUT
+```
+
+Additional launch and Git integrations are available through:
+
+```text
+compare gui [ARGS]
+compare git-diff LEFT RIGHT
+compare git-merge BASE LEFT RIGHT OUTPUT
+```
+
+Differences return exit status `1`; CLI errors and folder scan errors return status `2`. A merge with unresolved conflicts leaves the output unchanged and returns status `1`. Run `cargo run -p compare-cli --` for the complete usage line.
 
 ## Privacy
 
-See the [privacy policy](PRIVACY.md).
+Comparison and merge processing run on this computer. The app does not require an account or upload files for comparison. Named sessions, recent comparisons and preferences are stored locally; draft recovery is off by default.
+
+See the [privacy policy](PRIVACY.md) for details.
+
+## Development
+
+The application uses React, Vite and Tauri with Rust comparison crates.
+
+- Follow the [local development guide](docs/development.md) for prerequisites and setup.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
+- Run the validation commands relevant to your change, as listed in the development guide.
+
+## Support
+
+For help or to report a concern, email [compare@themavenlab.org](mailto:compare@themavenlab.org).
 
 ## License
 
