@@ -3,3 +3,5 @@ dist/
 target/
 gen/
 Cargo.lock
+package-lock.json
+artifacts/

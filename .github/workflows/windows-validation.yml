@@ -33,6 +33,10 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: |
+            .
+            apps/desktop/src-tauri
       - name: Verify the x64 MSVC Rust host
         shell: pwsh
         run: |
@@ -60,6 +64,8 @@ jobs:
         run: npm test
       - name: Test packaging scripts
         run: npm run test:packaging --workspace apps/desktop
+      - name: Check formatting
+        run: npm run format:check
       - name: Check workflow formatting
         run: .\node_modules\.bin\prettier.cmd --check .github\workflows\windows-validation.yml
       - name: Build frontend

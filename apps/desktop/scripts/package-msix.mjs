@@ -22,14 +22,14 @@ import {
   shellExtensionNamespaces,
 } from "./shell-extension.mjs";
 import {
+  collectWindowsNotices,
+  copyWindowsRuntime,
+} from "./windows-distribution.mjs";
+import {
   msixVersion,
   packageChannel,
   storeIdentity,
 } from "./windows-identity.mjs";
-import {
-  collectWindowsNotices,
-  copyWindowsRuntime,
-} from "./windows-distribution.mjs";
 export { msixVersion, storeIdentity } from "./windows-identity.mjs";
 
 const xml = (value) =>

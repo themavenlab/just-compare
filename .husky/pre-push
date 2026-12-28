@@ -1,0 +1,1 @@
+npm run format:check && npm run lint && npm run check && cargo fmt --all -- --check && cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check

@@ -16,6 +16,10 @@ Use synthetic examples in public reports. Do not post private file contents, cre
 - Report the checks actually run, their results, and any limitations.
 - Do not claim platform support or release readiness without corresponding evidence.
 
+## Formatting and hooks
+
+`npm install` installs Git hooks. Before each commit, staged files are formatted with Prettier (including import ordering), fixed with ESLint, and Rust files are formatted with rustfmt. Before each push, formatting, lint, and type checks run. Run `npm run format` to format everything manually. CI enforces the same checks on pull requests.
+
 ## Commit messages
 
 Use the Conventional Commit format for commit subjects:

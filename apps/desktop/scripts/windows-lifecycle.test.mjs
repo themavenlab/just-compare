@@ -12,8 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { packageChannel, windowsIdentity } from "./windows-identity.mjs";
 import { msixManifest } from "./package-msix.mjs";
+import { packageChannel, windowsIdentity } from "./windows-identity.mjs";
 
 const scripts = fileURLToPath(new URL(".", import.meta.url));
 const thumbprint = "A".repeat(40);

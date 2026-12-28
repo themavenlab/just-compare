@@ -1,10 +1,10 @@
+import { plainPath } from "../../app/workbench";
 import type {
   FolderEntry,
   FolderPatch,
   FolderRowId,
   LocalOperation,
 } from "../../lib/api";
-import { plainPath } from "../../app/workbench";
 
 export function withoutLinkedSource(
   entries: FolderEntry[],
