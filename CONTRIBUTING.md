@@ -52,3 +52,7 @@ Do not include credentials, private file contents, local machine paths, or unver
 ## Pull requests
 
 Use the [pull request template](.github/pull_request_template.md) to describe the change, validation, compatibility effects, and remaining work. Use a Conventional Commit subject for the pull request title as well.
+
+## Branches
+
+`main` is always releasable and protected. Create a short-lived branch from `main` for each change, named with the commit type, such as `feat/folder-filters`, `fix/pdf-scroll`, or `chore/update-deps`. Open a pull request against `main`; the Windows validation check must pass before it can merge. Pull requests are merged with rebase and merge, so each commit lands individually and history stays linear. Keep each commit focused, with a Conventional Commit subject, as described above.
