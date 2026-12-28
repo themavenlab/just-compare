@@ -71,3 +71,14 @@ Local and Store builds share the product identity, settings, and Explorer regist
 The separate `npm run package:windows --workspace apps/desktop` creates a portable archive from previously built release executables. It checks extracted executable hashes and runs a disposable CLI comparison, but does not launch or validate the packaged desktop application.
 
 When a WebView2 loader DLL is included, Windows packages also include its [license notice](../licenses/webview2-loader.txt).
+
+## Releasing
+
+Releases are cut from `main` by a version commit followed by a tag.
+
+1. Run `npm run version:set -- X.Y.Z` to update every version file. Versions are `major.minor.patch` only.
+2. Optionally add release notes for the release in `docs/release-notes/vX.Y.Z.md`. Without this file, GitHub generates the notes from merged commits.
+3. Commit the result as `chore: release X.Y.Z` and push it to `main`. Wait for the Windows validation check to pass.
+4. Create and push the tag `vX.Y.Z` on that commit.
+
+The tag starts the [Release workflow](../.github/workflows/release.yml). It confirms that the tag matches the application version, that the commit is on `main`, and that the Windows validation check passed for it. It then builds the unsigned Store MSIX package, writes SHA-256 checksums, records a build provenance attestation, and creates the GitHub release with those files attached. The unsigned package is the file to upload to Partner Center; it is not installable by end users. Running the workflow manually from the Actions tab builds and uploads the package without publishing a release, which is a way to test the pipeline.

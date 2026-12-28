@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      checks: read
+      id-token: write
+      attestations: write
+    env:
+      IS_TAG: ${{ github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Use the repository npm version
+        run: npm install --global npm@11.7.0
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: |
+            .
+            apps/desktop/src-tauri
+      - name: Verify version files
+        run: npm run version:check
+      - name: Verify the tag matches the version
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        run: |
+          $version = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match application version $version."
+          }
+      - name: Verify the tagged commit is on main
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Tagged commit is not on main." }
+      - name: Verify validation passed for the tagged commit
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $passed = gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA/check-runs" `
+            --jq '[.check_runs[] | select(.name == "Windows x64 checks" and .conclusion == "success")] | length'
+          if ([int]$passed -lt 1) {
+            throw "The Windows validation check has not passed for $env:GITHUB_SHA."
+          }
+      - name: Build the Store MSIX package
+        run: npm run package:msix
+      - name: Create checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem artifacts/windows/store -File | Where-Object { $_.Extension -in '.msix', '.json' }
+          if (-not ($files | Where-Object Extension -eq '.msix')) { throw "No MSIX package was produced." }
+          $files | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content artifacts/windows/store/SHA256SUMS.txt
+          Get-Content artifacts/windows/store/SHA256SUMS.txt
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-store-package
+          path: artifacts/windows/store/*
+          if-no-files-found: error
+      - name: Attest build provenance
+        if: env.IS_TAG == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/windows/store/*.msix
+      - name: Create the GitHub release
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = "docs/release-notes/$env:GITHUB_REF_NAME.md"
+          $notesArgs = if (Test-Path $notes) { @('--notes-file', $notes) } else { @('--generate-notes') }
+          $assets = @(Get-ChildItem artifacts/windows/store -File | Where-Object { $_.Extension -in '.msix', '.json', '.txt' } | ForEach-Object FullName)
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "Just Compare $env:GITHUB_REF_NAME" @notesArgs
