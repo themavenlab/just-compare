@@ -4,6 +4,7 @@ import { restoreRecentComparisons } from "../features/sessions/historyUndo";
 import type { DraftRecovery, RecentComparison, Settings } from "../lib/api";
 import {
   isSessionWorkflow,
+  plainPath,
   sessionWorkflow,
   type SavedSession,
   type Workflow,
@@ -205,7 +206,7 @@ export function HomeScreen({
                     <button
                       className="session-open"
                       disabled={busy}
-                      title={`${comparison.mode}: ${comparison.left} / ${comparison.right}${comparison.base ? ` / base: ${comparison.base}` : ""}`}
+                      title={`${comparison.mode}: ${plainPath(comparison.left)} / ${plainPath(comparison.right)}${comparison.base ? ` / base: ${plainPath(comparison.base)}` : ""}`}
                       onClick={() =>
                         openTab(sessionWorkflow(comparison.mode), comparison)
                       }
@@ -383,7 +384,7 @@ export function HomeScreen({
                 <button
                   className="session-open"
                   disabled={busy}
-                  title={`${session.name}: ${session.left} / ${session.right}`}
+                  title={`${session.name}: ${plainPath(session.left)} / ${plainPath(session.right)}`}
                   onClick={() => openSession(session)}
                 >
                   <Icon name="sessions" />
@@ -443,7 +444,7 @@ export function HomeScreen({
             {recoveries.map((record) => (
               <div className="recovery-item" key={record.id}>
                 <p
-                  title={`${record.leftPath} / ${record.rightPath}${record.basePath ? ` / ${record.basePath}` : ""}`}
+                  title={`${plainPath(record.leftPath)} / ${plainPath(record.rightPath)}${record.basePath ? ` / ${plainPath(record.basePath)}` : ""}`}
                 >
                   {record.mode === "merge" ? "Merge" : "Text"} draft ·{" "}
                   {record.leftPath.split(/[\\/]/).at(-1) || "Untitled"} /{" "}

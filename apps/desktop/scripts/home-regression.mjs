@@ -92,21 +92,53 @@ try {
     await geometry(...size);
 
   const settings = await session.call("read_settings");
+  const rawDrivePath = String.raw`\\?\C:\Temp\left.txt`;
+  const rawUncPath = String.raw`\\?\UNC\server\share\right.txt`;
+  const expectedDrivePath = String.raw`C:\Temp\left.txt`;
+  const expectedUncPath = String.raw`\\server\share\right.txt`;
   await session.call("write_settings", {
     settings: {
       ...settings,
+      recent: [rawDrivePath, rawUncPath],
       sessions: Array.from({ length: 12 }, (_, index) => ({
         name: `Saved comparison ${index + 1} ${"long-name-".repeat(12)}`,
         mode: "text",
         left,
         right,
         base: "",
-      })),
-      recentComparisons: [{ mode: "text", left, right, base: "" }],
+      })).concat({
+        name: "Synthetic path session",
+        mode: "text",
+        left: rawDrivePath,
+        right: rawUncPath,
+        base: "",
+      }),
+      recentComparisons: [
+        { mode: "text", left: rawDrivePath, right: rawUncPath, base: "" },
+      ],
     },
   });
+  assert.deepEqual(
+    (await session.call("read_settings")).recent,
+    [rawDrivePath, rawUncPath],
+    "Home path presentation must not rewrite persisted recent paths",
+  );
   await page.reload();
   await home.locator(".workflow-launcher:enabled").first().waitFor();
+  assert.equal(
+    await home
+      .locator(".home-sidebar .session-open")
+      .filter({ hasText: "Synthetic path session" })
+      .getAttribute("title"),
+    `Synthetic path session: ${expectedDrivePath} / ${expectedUncPath}`,
+  );
+  assert.equal(
+    await home
+      .locator(".home-comparison-list .session-open")
+      .first()
+      .getAttribute("title"),
+    `text: ${expectedDrivePath} / ${expectedUncPath}`,
+  );
   for (const size of [
     [1280, 800],
     [640, 480],

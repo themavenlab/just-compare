@@ -66,6 +66,16 @@ try {
   }
   await regions(0);
   await idle();
+  const displayedLeftPath = await workspace
+    .locator(".pane-heading h3")
+    .first()
+    .getAttribute("title");
+  assert.ok(
+    displayedLeftPath &&
+      !displayedLeftPath.startsWith("\\\\?\\") &&
+      displayedLeftPath.endsWith("\\left.txt"),
+    `Editor path tooltips should omit Windows extended-length prefixes: ${displayedLeftPath}`,
+  );
   const identicalLayout = await editorLayout("Left");
   assert.ok(identicalLayout, "identical drafts should retain the copy gutter");
   assert.ok(
@@ -379,6 +389,15 @@ try {
     exact: true,
   });
   await diskChanges.waitFor();
+  assert.ok(
+    (
+      await diskChanges
+        .locator(".disk-change-row .metadata")
+        .first()
+        .innerText()
+    ).startsWith(displayedLeftPath),
+    "Changed-source details should show the normalized path",
+  );
   const stalePaneTops = await workspace
     .locator(".code-editor")
     .evaluateAll((editors) =>
