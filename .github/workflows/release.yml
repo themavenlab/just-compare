@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  schedule:
+    # Weekly dry run of the full build; only tag runs publish a release.
+    - cron: "29 5 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -115,12 +118,14 @@ jobs:
             artifacts/windows/store/*.msix
             artifacts/windows/store/*.json
           if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
       - name: Upload the release files
         uses: actions/upload-artifact@v4
         with:
           name: windows-release-files
           path: artifacts/windows/release/*
           if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
       - name: Attest build provenance
         if: env.IS_TAG == 'true'
         uses: actions/attest-build-provenance@v2
