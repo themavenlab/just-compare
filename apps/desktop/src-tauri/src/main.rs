@@ -34,6 +34,21 @@ fn main() {
       context.config_mut().identifier =
         format!("org.themavenlab.justcompare.test-{:x}", hash.finish());
     }
+    // The installer manages the app-owned Explorer keys through these flags.
+    let shell_flag = match (std::env::args().nth(1).as_deref(), std::env::args().len()) {
+      (Some("--register-shell"), 2) => Some(true),
+      (Some("--unregister-shell"), 2) => Some(false),
+      _ => None,
+    };
+    if let Some(enabled) = shell_flag {
+      match set_shell_integration(&context.config().identifier, enabled) {
+        Ok(()) => std::process::exit(0),
+        Err(error) => {
+          eprintln!("Explorer integration update failed: {error}");
+          std::process::exit(1);
+        }
+      }
+    }
     // Explorer selection only records state; failures fall through so the window can report them.
     match select_without_window(&context.config().identifier) {
       Ok(true) => std::process::exit(0),
@@ -233,12 +248,36 @@ fn select_without_window(identifier: &str) -> Result<bool, String> {
   if args.len() != 2 || args[0] != "shell-select" {
     return Ok(false);
   }
+  let config = shell_config_directory(identifier)?;
+  let ancestor = config
+    .ancestors()
+    .find(|path| path.exists())
+    .ok_or("Missing configuration ancestor.")?;
+  compare_fs::checked_path(ancestor, false).map_err(|e| e.to_string())?;
+  std::fs::create_dir_all(&config).map_err(|e| e.to_string())?;
+  compare_fs::shell::request(&config, &args).map_err(|e| e.to_string())?;
+  let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+  compare_fs::shell::refresh_registration(&executable, &config).map_err(|e| e.to_string())?;
+  Ok(true)
+}
+
+#[cfg(windows)]
+fn set_shell_integration(identifier: &str, enabled: bool) -> Result<(), String> {
+  let config = shell_config_directory(identifier)?;
+  let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+  compare_fs::shell::registration(&executable, &config, Some(enabled))
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn shell_config_directory(identifier: &str) -> Result<std::path::PathBuf, String> {
   #[cfg(debug_assertions)]
   let test_config = std::env::var_os("COMPARE_TEST_CONFIG");
   #[cfg(not(debug_assertions))]
   let test_config: Option<std::ffi::OsString> = None;
   // Must match the directory resolved by commands::settings_path.
-  let config = match test_config {
+  Ok(match test_config {
     Some(directory) => {
       let path = compare_fs::checked_path(std::path::Path::new(&directory), false)
         .map_err(|e| e.to_string())?;
@@ -250,15 +289,5 @@ fn select_without_window(identifier: &str) -> Result<bool, String> {
     None => dirs::config_dir()
       .ok_or("Missing configuration directory.")?
       .join(identifier),
-  };
-  let ancestor = config
-    .ancestors()
-    .find(|path| path.exists())
-    .ok_or("Missing configuration ancestor.")?;
-  compare_fs::checked_path(ancestor, false).map_err(|e| e.to_string())?;
-  std::fs::create_dir_all(&config).map_err(|e| e.to_string())?;
-  compare_fs::shell::request(&config, &args).map_err(|e| e.to_string())?;
-  let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-  compare_fs::shell::refresh_registration(&executable, &config).map_err(|e| e.to_string())?;
-  Ok(true)
+  })
 }

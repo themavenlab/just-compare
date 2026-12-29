@@ -208,11 +208,12 @@ export async function packageMsix(options = {}) {
       "THIRD-PARTY.json over-includes build dependencies; distribution review is still required.",
     ].join("\r\n"),
   );
+  // Same naming as the other release files; makeappx overwrites an earlier build with /o.
   const output = join(
     artifacts,
-    `${productSlug}-${version}-windows-x64-${Date.now()}.msix`,
+    `${productSlug}-${tauriConfig.version}-windows-x64.msix`,
   );
-  run(makeappx, ["pack", "/v", "/d", staging, "/p", output], {
+  run(makeappx, ["pack", "/v", "/o", "/d", staging, "/p", output], {
     stdio: "inherit",
   });
   const sha256 = createHash("sha256")

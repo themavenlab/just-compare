@@ -27,7 +27,7 @@ if (process.platform !== "win32")
   throw new Error("This portable packaging target requires Windows.");
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const version = tauriConfig.version ?? "0.1.0";
-const label = `${productSlug}-${version}-windows-x64-${Date.now()}`;
+const label = `${productSlug}-${version}-windows-x64-portable`;
 const destination = join(root, "artifacts", label);
 const host = /^host: (.+)$/m.exec(
   execFileSync("rustc", ["-vV"], { encoding: "utf8" }),
@@ -44,6 +44,13 @@ const desktop = join(
   "just-compare.exe",
 );
 const cli = join(root, "target", "release", "compare.exe");
+// The name is stable for package managers, so clear any earlier output first.
+for (const stale of [
+  destination,
+  `${destination}.zip`,
+  `${destination}-launch-check`,
+])
+  await rm(stale, { recursive: true, force: true });
 await mkdir(destination, { recursive: true });
 const loaderAvailable = await copyWindowsRuntime({
   root,
@@ -57,15 +64,14 @@ const notices = await collectWindowsNotices(root, destination, host);
 await writeFile(
   join(destination, "README.txt"),
   [
-    `${productName} ${version} - local unsigned Windows x64 preview.`,
+    `${productName} ${version} - portable Windows x64 build.`,
     `Run ${executableName}. Requires the installed Microsoft WebView2 Evergreen Runtime.`,
-    "This is not a signed installer or public release.",
+    "This build is not code-signed, so Windows SmartScreen may show a warning.",
     "Text: 1 MiB / 20,000 lines per input. Folder: 10,000 entries per side, 100 MiB per file.",
     `Set COMPARE_DESKTOP to the absolute ${executableName} path when using compare.exe.`,
     "Settings use the OS application-config directory, not this portable folder.",
     "Third-party license/attribution files and MPL package source are included.",
     "THIRD-PARTY.json includes the full resolved build graph, not only linked runtime dependencies.",
-    "Do not publish without the separate platform, signing and distribution-license review.",
   ].join("\r\n"),
 );
 const hashes = {};

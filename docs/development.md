@@ -77,8 +77,18 @@ When a WebView2 loader DLL is included, Windows packages also include its [licen
 Releases are cut from `main` by a version commit followed by a tag.
 
 1. Run `npm run version:set -- X.Y.Z` to update every version file. Versions are `major.minor.patch` only.
-2. Optionally add release notes for the release in `docs/release-notes/vX.Y.Z.md`. Without this file, GitHub generates the notes from merged commits.
+2. Optionally add release notes in `docs/release-notes/vX.Y.Z.md`. The workflow reads this file from the tagged commit, so it must be committed together with the version bump before you tag; adding it later has no effect. Without this file, GitHub generates the notes from merged commits. The release page text can still be edited afterwards.
 3. Commit the result as `chore: release X.Y.Z` and push it to `main`. Wait for the Windows validation check to pass.
 4. Create and push the tag `vX.Y.Z` on that commit.
 
-The tag starts the [Release workflow](../.github/workflows/release.yml). It confirms that the tag matches the application version, that the commit is on `main`, and that the Windows validation check passed for it. It then builds the unsigned Store MSIX package, writes SHA-256 checksums, records a build provenance attestation, and creates the GitHub release with those files attached. The unsigned package is the file to upload to Partner Center; it is not installable by end users. Running the workflow manually from the Actions tab builds and uploads the package without publishing a release, which is a way to test the pipeline.
+The tag starts the [Release workflow](../.github/workflows/release.yml). It confirms that the tag matches the application version, that the commit is on `main`, and that the Windows validation check passed for it. It then builds the unsigned Store MSIX package, the portable zip and the installer, writes SHA-256 checksums, records build provenance attestations, and creates the GitHub release with the installer, portable zip and `SHA256SUMS.txt` attached. The unsigned MSIX is kept as a workflow artifact; it is the file to upload to Partner Center and is not installable by end users. Running the workflow manually from the Actions tab builds and uploads the files without publishing a release, which is a way to test the pipeline.
+
+## Windows installer
+
+`apps/desktop/installer/just-compare.iss` is an [Inno Setup](https://jrsoftware.org/isinfo.php) script for an unsigned, per-user installer. It packages the folder created by `npm run package:windows --workspace apps/desktop`, so build that first (it expects the release binaries from `npm run package:msix` or an equivalent release build). Then compile the installer:
+
+```powershell
+ISCC /DAppVersion=X.Y.Z /DSourceDir=<package folder> apps\desktop\installer\just-compare.iss
+```
+
+The installer needs no administrator rights, adds a Start menu shortcut, and offers to add the `compare` command to the user `PATH` (setting `COMPARE_DESKTOP`) and to add the classic Explorer right-click menu. The application owns its per-user Explorer keys, so the installer runs `Just Compare.exe --register-shell` to create them and `--unregister-shell` on uninstall to remove them, then removes the `PATH` entry and `COMPARE_DESKTOP`. It does not delete user settings. Users can also toggle the menu later in Settings. The Windows 11 modern context menu needs package identity, so it is only available from the Store package; the installer's menu appears under **Show more options**.

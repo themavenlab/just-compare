@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  HUSKY: "0"
+
 concurrency:
   group: windows-validation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

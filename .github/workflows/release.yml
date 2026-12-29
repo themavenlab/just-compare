@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  HUSKY: "0"
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -57,42 +60,75 @@ jobs:
         shell: pwsh
         run: |
           git fetch origin main
-          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
-          if ($LASTEXITCODE -ne 0) { throw "Tagged commit is not on main." }
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch main." }
+          $sha = git rev-parse HEAD
+          git merge-base --is-ancestor $sha origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Tagged commit $sha is not on main." }
       - name: Verify validation passed for the tagged commit
         if: env.IS_TAG == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $passed = gh api "repos/$env:GITHUB_REPOSITORY/commits/$env:GITHUB_SHA/check-runs" `
-            --jq '[.check_runs[] | select(.name == "Windows x64 checks" and .conclusion == "success")] | length'
-          if ([int]$passed -lt 1) {
-            throw "The Windows validation check has not passed for $env:GITHUB_SHA."
+          $sha = git rev-parse HEAD
+          $json = gh api "repos/$env:GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw "Could not read the check runs for $sha." }
+          $passed = @(($json | ConvertFrom-Json).check_runs | Where-Object { $_.name -eq 'Windows x64 checks' -and $_.conclusion -eq 'success' }).Count
+          if ($passed -lt 1) {
+            throw "The Windows validation check has not passed for $sha."
           }
       - name: Build the Store MSIX package
         run: npm run package:msix
+      - name: Build the portable package and installer
+        shell: pwsh
+        run: |
+          npm run package:windows --workspace apps/desktop
+          if ($LASTEXITCODE -ne 0) { throw "Portable packaging failed." }
+          $version = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $zip = Get-Item "artifacts/just-compare-$version-windows-x64-portable.zip" -ErrorAction Stop
+          $source = $zip.FullName -replace '\.zip$', ''
+          # The runner's preinstalled Inno Setup may predate the script's directives, so use a current one.
+          choco upgrade innosetup --yes --no-progress
+          if ($LASTEXITCODE -notin 0, 1641, 3010) { throw "Could not install Inno Setup." }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc." }
+          $out = Join-Path $PWD 'artifacts/windows/release'
+          New-Item -ItemType Directory $out -Force | Out-Null
+          & $iscc /Qp "/DAppVersion=$version" "/DSourceDir=$source" "/DOutputDir=$out" apps/desktop/installer/just-compare.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }
+          Copy-Item $zip.FullName $out
       - name: Create checksums
         shell: pwsh
         run: |
-          $files = Get-ChildItem artifacts/windows/store -File | Where-Object { $_.Extension -in '.msix', '.json' }
-          if (-not ($files | Where-Object Extension -eq '.msix')) { throw "No MSIX package was produced." }
+          $files = Get-ChildItem artifacts/windows/release -File | Where-Object { $_.Extension -in '.exe', '.zip' }
+          if ($files.Count -ne 2) { throw "Expected the installer and the portable zip." }
           $files | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$hash  $($_.Name)"
-          } | Set-Content artifacts/windows/store/SHA256SUMS.txt
-          Get-Content artifacts/windows/store/SHA256SUMS.txt
-      - name: Upload build artifacts
+          } | Set-Content artifacts/windows/release/SHA256SUMS.txt
+          Get-Content artifacts/windows/release/SHA256SUMS.txt
+      - name: Upload the Store package
         uses: actions/upload-artifact@v4
         with:
           name: windows-store-package
-          path: artifacts/windows/store/*
+          path: |
+            artifacts/windows/store/*.msix
+            artifacts/windows/store/*.json
+          if-no-files-found: error
+      - name: Upload the release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-files
+          path: artifacts/windows/release/*
           if-no-files-found: error
       - name: Attest build provenance
         if: env.IS_TAG == 'true'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: artifacts/windows/store/*.msix
+          subject-path: |
+            artifacts/windows/release/*.exe
+            artifacts/windows/release/*.zip
+            artifacts/windows/store/*.msix
       - name: Create the GitHub release
         if: env.IS_TAG == 'true'
         shell: pwsh
@@ -101,5 +137,5 @@ jobs:
         run: |
           $notes = "docs/release-notes/$env:GITHUB_REF_NAME.md"
           $notesArgs = if (Test-Path $notes) { @('--notes-file', $notes) } else { @('--generate-notes') }
-          $assets = @(Get-ChildItem artifacts/windows/store -File | Where-Object { $_.Extension -in '.msix', '.json', '.txt' } | ForEach-Object FullName)
+          $assets = @(Get-ChildItem artifacts/windows/release -File | ForEach-Object FullName)
           gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "Just Compare $env:GITHUB_REF_NAME" @notesArgs
