@@ -16,7 +16,7 @@
     "build": "npm run build --workspace apps/desktop",
     "check": "npm run check --workspace apps/desktop",
     "test": "npm run test --workspace apps/desktop",
-    "lint": "eslint apps/desktop/src",
+    "lint": "eslint apps/desktop/src apps/desktop/scripts scripts",
     "format:check": "prettier --check .",
     "desktop:dev": "npm run tauri --workspace apps/desktop -- dev",
     "desktop:build": "npm run tauri --workspace apps/desktop -- build",
@@ -41,11 +41,11 @@
     "typescript-eslint": "8.71.1"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
+    "*.{ts,tsx,mjs}": [
       "prettier --write",
       "eslint --fix"
     ],
-    "*.{css,json,mjs,html,yml,yaml,md}": "prettier --write",
+    "*.{css,json,html,yml,yaml,md}": "prettier --write",
     "*.rs": "rustfmt --edition 2021"
   }
 }

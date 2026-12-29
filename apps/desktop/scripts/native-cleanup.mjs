@@ -62,9 +62,11 @@ export async function closeNative({
     try {
       if (browser) await browser.close();
     } catch (error) {
+      /* eslint-disable no-unsafe-finally, preserve-caught-error */
       if (failure)
         throw new AggregateError([failure, error], "Native cleanup failed.");
       throw error;
+      /* eslint-enable no-unsafe-finally, preserve-caught-error */
     }
   }
   if (failure) throw failure;

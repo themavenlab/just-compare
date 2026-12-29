@@ -168,7 +168,7 @@ try {
     .filter({ hasText: "Moved to line 3 in the left pane." })
     .waitFor();
   assert.equal(
-    await editor("Left").evaluate((node) => {
+    await editor("Left").evaluate(() => {
       const selection = window.getSelection();
       const anchor = selection?.anchorNode;
       const element =

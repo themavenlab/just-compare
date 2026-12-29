@@ -253,6 +253,7 @@ export async function launchNative(config, args = [], options = {}) {
       throw new AggregateError(
         [error, cleanupError],
         "Native startup and cleanup failed.",
+        { cause: cleanupError },
       );
     }
     throw error;

@@ -7,6 +7,10 @@ module.exports = ts.config(
   js.configs.recommended,
   ...ts.configs.recommended,
   {
+    files: ["**/*.mjs"],
+    rules: { "no-undef": "off" },
+  },
+  {
     files: ["**/*.tsx"],
     plugins: { "react-hooks": hooks },
     rules: hooks.configs.recommended.rules,

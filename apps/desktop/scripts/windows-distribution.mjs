@@ -111,6 +111,7 @@ async function supplyLicense(
       if (error.code !== "ENOENT") throw error;
       throw new Error(
         `${name} ${version} ships no license file and licenses/spdx/${id}.txt is missing.`,
+        { cause: error },
       );
     }
     sections.push(
