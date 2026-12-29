@@ -27,6 +27,7 @@ import { HomeScreen, WorkflowIcon } from "./HomeScreen";
 import {
   fileName,
   isSessionWorkflow,
+  plainPath,
   sameSummary,
   sessionWorkflow,
   type SavedSession,
@@ -379,7 +380,7 @@ export function App() {
       const action = await native("shell_action", { args });
       if (action.kind === "selected")
         setInfo(
-          `Selected for Compare: ${action.path}. Right-click another item of the same type and choose Compare to ${fileName(action.path)}.`,
+          `Selected for Compare: ${plainPath(action.path)}. Right-click another item of the same type and choose Compare to ${fileName(action.path)}.`,
         );
       else openTab(action.mode, { left: action.left, right: action.right });
     },
