@@ -134,3 +134,5 @@ For help or to report a concern, email [compare@themavenlab.org](mailto:compare@
 ## License
 
 Just Compare is licensed under either the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option. Third-party dependencies retain their respective licenses.
+
+The licenses cover the source code only. The Just Compare name, logo, and icons are not licensed for reuse; see [BRANDING.md](BRANDING.md) for what you can and cannot do, including how to fork the project.

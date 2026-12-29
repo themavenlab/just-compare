@@ -159,6 +159,7 @@ export async function collectWindowsNotices(root, destination, host) {
   }
   for (const filename of [
     "LICENSE-MIT",
+    "BRANDING.md",
     "LICENSE-APACHE",
     "Cargo.lock",
     "package-lock.json",
