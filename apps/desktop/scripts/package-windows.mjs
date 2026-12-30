@@ -116,7 +116,7 @@ execFileSync(
   [
     "-NoProfile",
     "-Command",
-    `$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath ${quote(archive)} -DestinationPath ${quote(unpacked)}`,
+    `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory(${quote(archive)}, ${quote(unpacked)})`,
   ],
   { stdio: "inherit" },
 );
