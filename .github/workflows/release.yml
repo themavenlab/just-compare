@@ -132,7 +132,7 @@ jobs:
           retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
       - name: Attest build provenance
         if: env.IS_TAG == 'true'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             artifacts/windows/release/*.exe
