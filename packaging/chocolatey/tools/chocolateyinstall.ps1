@@ -1,5 +1,10 @@
 $ErrorActionPreference = 'Stop'
 
+# The installer requires Windows 10 2004 (build 19041) or later. Fail with a clear message instead of a bare exit code.
+if ([Environment]::OSVersion.Version.Build -lt 19041) {
+  throw "Just Compare requires Windows 10 version 2004 (build 19041) or later, or Windows 11. This system is build $([Environment]::OSVersion.Version.Build)."
+}
+
 $packageArgs = @{
   packageName    = $env:ChocolateyPackageName
   fileType       = 'exe'

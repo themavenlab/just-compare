@@ -32,7 +32,7 @@
 - The installer runs for the current user only and does not need administrator rights.
 - It adds the `compare` command to your PATH and the classic Explorer right-click menu entries (shown under "Show more options" on Windows 11).
 - The installer is not code-signed, so Windows SmartScreen may warn about it when you run it outside Chocolatey. Its checksum is verified by this package.
-- The package is for 64-bit Windows only.
+- The package is for 64-bit Windows 10 version 2004 (build 19041) or later, or Windows 11. It does not install on Windows Server 2019 or older.
 - The app needs the Microsoft Edge WebView2 runtime, which is included with Windows 11 and most up-to-date Windows 10 systems.
 ]]></description>
     <dependencies></dependencies>
