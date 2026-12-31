@@ -63,6 +63,14 @@ Download `just-compare-<version>-windows-x64-setup.exe` from the [latest release
 
 The installer is not code-signed, so Windows SmartScreen may warn about an unrecognized app. Choose **More info**, then **Run anyway**, if you downloaded it from this repository's releases and the checks below pass.
 
+### Scoop
+
+```powershell
+scoop install https://raw.githubusercontent.com/themavenlab/just-compare/main/packaging/scoop/just-compare.json
+```
+
+This installs the portable build, adds the `compare` command and a Start menu shortcut, and does not add the Explorer right-click menu. Remove it with `scoop uninstall just-compare`.
+
 ### Portable download
 
 Download `just-compare-<version>-windows-x64-portable.zip` from the [latest release](https://github.com/themavenlab/just-compare/releases/latest), extract it anywhere, and run `Just Compare.exe`. It is not code-signed either. Settings are stored in your user profile, not in the extracted folder.
