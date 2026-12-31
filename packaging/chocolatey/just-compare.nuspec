@@ -13,7 +13,7 @@
     <bugTrackerUrl>https://github.com/themavenlab/just-compare/issues</bugTrackerUrl>
     <licenseUrl>https://github.com/themavenlab/just-compare/blob/main/LICENSE-MIT</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <iconUrl>https://raw.githubusercontent.com/themavenlab/just-compare/v1.1.1/apps/desktop/src-tauri/icons/128x128.png</iconUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/themavenlab/just-compare@v1.1.1/apps/desktop/src-tauri/icons/128x128.png</iconUrl>
     <releaseNotes>https://github.com/themavenlab/just-compare/releases/tag/v1.1.1</releaseNotes>
     <copyright>Copyright (c) Just Compare contributors</copyright>
     <tags>compare diff merge folder-compare text-compare file-compare foss windows</tags>
