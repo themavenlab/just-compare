@@ -4,10 +4,13 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 permissions:
   contents: read
+
+env:
+  HUSKY: "0"
 
 concurrency:
   group: windows-validation-${{ github.workflow }}-${{ github.ref }}
@@ -21,7 +24,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -33,6 +36,10 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: |
+            .
+            apps/desktop/src-tauri
       - name: Verify the x64 MSVC Rust host
         shell: pwsh
         run: |
@@ -60,6 +67,10 @@ jobs:
         run: npm test
       - name: Test packaging scripts
         run: npm run test:packaging --workspace apps/desktop
+      - name: Check version consistency
+        run: npm run version:check
+      - name: Check formatting
+        run: npm run format:check
       - name: Check workflow formatting
         run: .\node_modules\.bin\prettier.cmd --check .github\workflows\windows-validation.yml
       - name: Build frontend

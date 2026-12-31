@@ -22,14 +22,14 @@ import {
   shellExtensionNamespaces,
 } from "./shell-extension.mjs";
 import {
+  collectWindowsNotices,
+  copyWindowsRuntime,
+} from "./windows-distribution.mjs";
+import {
   msixVersion,
   packageChannel,
   storeIdentity,
 } from "./windows-identity.mjs";
-import {
-  collectWindowsNotices,
-  copyWindowsRuntime,
-} from "./windows-distribution.mjs";
 export { msixVersion, storeIdentity } from "./windows-identity.mjs";
 
 const xml = (value) =>
@@ -208,11 +208,12 @@ export async function packageMsix(options = {}) {
       "THIRD-PARTY.json over-includes build dependencies; distribution review is still required.",
     ].join("\r\n"),
   );
+  // Same naming as the other release files; makeappx overwrites an earlier build with /o.
   const output = join(
     artifacts,
-    `${productSlug}-${version}-windows-x64-${Date.now()}.msix`,
+    `${productSlug}-${tauriConfig.version}-windows-x64.msix`,
   );
-  run(makeappx, ["pack", "/v", "/d", staging, "/p", output], {
+  run(makeappx, ["pack", "/v", "/o", "/d", staging, "/p", output], {
     stdio: "inherit",
   });
   const sha256 = createHash("sha256")

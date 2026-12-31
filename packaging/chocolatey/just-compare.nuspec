@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>just-compare</id>
+    <version>1.1.1</version>
+    <title>Just Compare</title>
+    <authors>The Maven Lab</authors>
+    <owners>TheMavenLab</owners>
+    <projectUrl>https://just-compare.themavenlab.org</projectUrl>
+    <packageSourceUrl>https://github.com/themavenlab/just-compare/tree/main/packaging/chocolatey</packageSourceUrl>
+    <projectSourceUrl>https://github.com/themavenlab/just-compare</projectSourceUrl>
+    <docsUrl>https://github.com/themavenlab/just-compare#readme</docsUrl>
+    <bugTrackerUrl>https://github.com/themavenlab/just-compare/issues</bugTrackerUrl>
+    <licenseUrl>https://github.com/themavenlab/just-compare/blob/main/LICENSE-MIT</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <iconUrl>https://raw.githubusercontent.com/themavenlab/just-compare/v1.1.1/apps/desktop/src-tauri/icons/128x128.png</iconUrl>
+    <releaseNotes>https://github.com/themavenlab/just-compare/releases/tag/v1.1.1</releaseNotes>
+    <copyright>Copyright (c) Just Compare contributors</copyright>
+    <tags>compare diff merge folder-compare text-compare file-compare foss windows</tags>
+    <summary>Compare text and folders and merge changes on Windows, locally and privately.</summary>
+    <description><![CDATA[Just Compare is a free, local-first desktop app for comparing files and folders and merging changes on Windows. It does not upload your files or need an account.
+
+## Features
+
+- **Text Compare**: review aligned text with line and character differences, edit drafts, find and replace, copy regions, and undo or redo edits.
+- **Folder Compare**: compare local folder trees, filter changed or one-sided files, adjust comparison rules, and inspect file pairs.
+- **3-Way Merge**: combine base, left, and right versions, resolve conflicts explicitly, and save a reviewed final output.
+- Comparing never modifies your files. Copy, move, and recycle operations in Folder Compare show a preview first.
+
+## Package notes
+
+- The installer runs for the current user only and does not need administrator rights.
+- It adds the `compare` command to your PATH and the classic Explorer right-click menu entries (shown under "Show more options" on Windows 11).
+- The installer is not code-signed, so Windows SmartScreen may warn about it when you run it outside Chocolatey. Its checksum is verified by this package.
+- The package is for 64-bit Windows 10 version 2004 (build 19041) or later, or Windows 11. It does not install on Windows Server 2019 or older.
+- The app needs the Microsoft Edge WebView2 runtime, which is included with Windows 11 and most up-to-date Windows 10 systems.
+]]></description>
+    <dependencies></dependencies>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

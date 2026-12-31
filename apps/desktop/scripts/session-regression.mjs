@@ -27,6 +27,46 @@ try {
     await page.getByRole("button", { name: "Session", exact: true }).click();
     await page.getByRole("menuitem", { name, exact: true }).click();
   };
+  const checkSessionPathDisplay = async (mode) => {
+    const rawPaths = {
+      left: String.raw`\\?\C:\Temp\left.txt`,
+      right: String.raw`\\?\UNC\server\share\right.txt`,
+      base: String.raw`D:\Temp\base.txt`,
+    };
+    const expectedPaths = {
+      left: String.raw`C:\Temp\left.txt`,
+      right: String.raw`\\server\share\right.txt`,
+      base: String.raw`D:\Temp\base.txt`,
+    };
+    const sides =
+      mode === "merge" ? ["left", "right", "base"] : ["left", "right"];
+    await selectWorkspace(page, mode);
+    for (const side of sides)
+      await workspace()
+        .getByRole("combobox", { name: `${side} path`, exact: true })
+        .fill(rawPaths[side]);
+    await topCommand("Save Session As...");
+    const sessionDialog = dialog("Save Session As");
+    assert.deepEqual(
+      await sessionDialog.locator(".session-paths dd").allTextContents(),
+      sides.map((side) => expectedPaths[side]),
+      `${mode} session paths should be normalized for display`,
+    );
+    const name = `Path display ${mode}`;
+    await sessionDialog.getByLabel("Session name", { exact: true }).fill(name);
+    await sessionDialog
+      .getByRole("button", { name: "Save", exact: true })
+      .click();
+    await sessionDialog.waitFor({ state: "hidden" });
+    await idle();
+    const saved = (await session.call("read_settings")).sessions.find(
+      (item) => item.name === name,
+    );
+    assert.ok(saved, `${mode} session should be saved`);
+    assert.equal(saved.left, rawPaths.left);
+    assert.equal(saved.right, rawPaths.right);
+    assert.equal(saved.base, mode === "merge" ? rawPaths.base : "");
+  };
   const idle = () =>
     page.waitForFunction(
       () => !document.querySelector(".new-tab-button")?.disabled,
@@ -409,8 +449,40 @@ try {
     .click();
   await idle();
   assert.equal((await session.call("read_settings")).sessions.length, 0);
+  for (const mode of ["text", "folder", "merge"])
+    await checkSessionPathDisplay(mode);
+  const rawRecentPaths = [
+    String.raw`\\?\C:\Temp\left.txt`,
+    String.raw`\\?\UNC\server\share\right.txt`,
+  ];
+  await session.call("write_settings", {
+    settings: {
+      ...(await session.call("read_settings")),
+      recent: rawRecentPaths,
+    },
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Session", exact: true }).waitFor();
+  await idle();
+  await selectWorkspace(page, "text");
+  await idle();
+  await topCommand("Saved Sessions...");
+  const recentFiles = dialog("Saved Sessions").locator(
+    "details:has(summary:text-is('Recent files'))",
+  );
+  await recentFiles.locator("summary").click();
+  assert.deepEqual(
+    await recentFiles.locator(".session-list button").allTextContents(),
+    [String.raw`C:\Temp\left.txt`, String.raw`\\server\share\right.txt`],
+    "Recent file entries should show plain paths without changing their stored values",
+  );
+  assert.deepEqual(
+    (await session.call("read_settings")).recent,
+    rawRecentPaths,
+    "Recent file presentation must not rewrite persisted paths",
+  );
   console.log(
-    "PASS: named tab identity; Save and Save As; explicit duplicate overwrite/cancel; rename and ordering; persistence failure retains input; restart; draft-preserving switches; confirmed removal clears tab identity.",
+    "PASS: named tab identity; Save and Save As; explicit duplicate overwrite/cancel; rename and ordering; persistence failure retains input; restart; draft-preserving switches; confirmed removal clears tab identity; session path display and persisted paths across Text, Folder and Merge; recent-file path display.",
   );
 } finally {
   if (session) await session.close();

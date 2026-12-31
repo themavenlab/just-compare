@@ -107,6 +107,16 @@ try {
   assert.ok(saved.rightPath.endsWith("\\right.txt"));
   assert.equal(saved.leftText, draftLeft);
   assert.equal(saved.rightText, draftRight);
+  const withExtendedPrefix = (path) =>
+    path.startsWith("\\\\?\\") ? path : `\\\\?\\${path}`;
+  const extendedRecovery = {
+    ...saved,
+    leftPath: withExtendedPrefix(saved.leftPath),
+    rightPath: withExtendedPrefix(saved.rightPath),
+  };
+  await session.call("save_recoveries", {
+    recoveries: [extendedRecovery],
+  });
 
   await session.close();
   session = await launchNative(config);
@@ -119,6 +129,16 @@ try {
   const recoveryRow = page.locator(".recovery-item").filter({
     hasText: "left.txt / right.txt",
   });
+  assert.equal(
+    await recoveryRow.locator("p").first().getAttribute("title"),
+    `${saved.leftPath.replace(/^\\\\\?\\(?=[a-z]:)/i, "")} / ${saved.rightPath.replace(/^\\\\\?\\(?=[a-z]:)/i, "")}`,
+    "Recovery path tooltips should omit extended-length prefixes",
+  );
+  assert.equal(
+    (await session.call("load_recoveries"))[0].leftPath,
+    extendedRecovery.leftPath,
+    "Recovery path presentation must not rewrite persisted paths",
+  );
   await recoveryRow.getByRole("button", { name: "Restore draft" }).click();
   workspace = page.locator('.workspace-slot[aria-hidden="false"]');
   const restoredEditor = (side) =>

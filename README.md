@@ -43,13 +43,53 @@ Every change stays visible in context. Comparing never modifies your files, and 
 - Windows Explorer integration in supported packages
 - A command-line executable for text, folder, merge, and Git workflows
 
-## Get Just Compare
+## Install
 
-Download the app from the [Microsoft Store](https://apps.microsoft.com/detail/9MXXWGZP2CR5).
+Choose whichever source suits you. All of them install the same application.
+
+### Microsoft Store (recommended)
+
+Get it from the [Microsoft Store](https://apps.microsoft.com/detail/9MXXWGZP2CR5). The Store signs the package and keeps it up to date.
+
+### winget
+
+```powershell
+winget install 9MXXWGZP2CR5 --source msstore
+```
+
+### Installer from GitHub
+
+Download `just-compare-<version>-windows-x64-setup.exe` from the [latest release](https://github.com/themavenlab/just-compare/releases/latest) and run it. It installs for your user account without administrator rights, adds a Start menu shortcut, and can add the `compare` command to your `PATH` and Just Compare to the Explorer right-click menu (under **Show more options** on Windows 11). Uninstall it from **Settings > Apps**.
+
+The installer is not code-signed, so Windows SmartScreen may warn about an unrecognized app. Choose **More info**, then **Run anyway**, if you downloaded it from this repository's releases and the checks below pass.
+
+### Portable download
+
+Download `just-compare-<version>-windows-x64-portable.zip` from the [latest release](https://github.com/themavenlab/just-compare/releases/latest), extract it anywhere, and run `Just Compare.exe`. It is not code-signed either. Settings are stored in your user profile, not in the extracted folder.
+
+### Verify a download
+
+Each release lists SHA-256 checksums in `SHA256SUMS.txt`. Compare them with:
+
+```powershell
+Get-FileHash .\just-compare-<version>-windows-x64-setup.exe -Algorithm SHA256
+```
+
+Release files also carry a build provenance attestation, which proves that GitHub Actions built them from this repository. Verify one with the [GitHub CLI](https://cli.github.com/):
+
+```powershell
+gh attestation verify .\just-compare-<version>-windows-x64-setup.exe --repo themavenlab/just-compare
+```
+
+### Build from source
+
+Follow the [local development guide](docs/development.md) to build the application and installer yourself.
+
+## Requirements and limits
 
 **Requirements:** Windows 10 build 19041 or later, or Windows 11 (x64), with the Microsoft Edge WebView2 Evergreen Runtime.
 
-**Current limits:** text inputs up to 1 MiB and 20,000 lines per side; folder scans up to 10,000 entries per root and 100 MiB per file.
+**Current limits:** text inputs up to 1 MiB and 20,000 lines per side; folder scans up to 250,000 entries per root and 100 MiB per file.
 
 File operations are not transactions. Keep backups of important files and review each preview before approving it.
 
@@ -94,3 +134,5 @@ For help or to report a concern, email [compare@themavenlab.org](mailto:compare@
 ## License
 
 Just Compare is licensed under either the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option. Third-party dependencies retain their respective licenses.
+
+The licenses cover the source code only. The Just Compare name, logo, and icons are not licensed for reuse; see [BRANDING.md](BRANDING.md) for what you can and cannot do, including how to fork the project.

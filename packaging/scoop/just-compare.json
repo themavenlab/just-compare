@@ -1,0 +1,29 @@
+{
+  "version": "1.1.1",
+  "description": "Compare text and folders and merge changes on Windows, locally and privately.",
+  "homepage": "https://just-compare.themavenlab.org",
+  "license": "MIT OR Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/themavenlab/just-compare/releases/download/v1.1.1/just-compare-1.1.1-windows-x64-portable.zip",
+      "hash": "a9618bf4ca151ba556f0aed74f25c9743e1d414a259f77e79bc6cf3661ce7c5d"
+    }
+  },
+  "extract_dir": "just-compare-1.1.1-windows-x64-portable",
+  "bin": "compare.exe",
+  "shortcuts": [["Just Compare.exe", "Just Compare"]],
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/themavenlab/just-compare/releases/download/v$version/just-compare-$version-windows-x64-portable.zip",
+        "hash": {
+          "url": "https://github.com/themavenlab/just-compare/releases/download/v$version/SHA256SUMS.txt",
+          "regex": "$sha256\\s+$basename"
+        }
+      }
+    },
+    "extract_dir": "just-compare-$version-windows-x64-portable"
+  },
+  "notes": "The portable app does not add the Explorer right-click menu. Install with the installer from GitHub Releases or the Microsoft Store for that."
+}

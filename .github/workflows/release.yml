@@ -1,0 +1,150 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  schedule:
+    # Weekly dry run of the full build; only tag runs publish a release.
+    - cron: "29 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: "0"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      checks: read
+      id-token: write
+      attestations: write
+    env:
+      IS_TAG: ${{ github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Use the repository npm version
+        run: npm install --global npm@11.7.0
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: |
+            .
+            apps/desktop/src-tauri
+      - name: Verify version files
+        run: npm run version:check
+      - name: Verify the tag matches the version
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        run: |
+          $version = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match application version $version."
+          }
+      - name: Verify the tagged commit is on main or a release branch
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        run: |
+          git fetch origin "+refs/heads/main:refs/remotes/origin/main" "+refs/heads/release/*:refs/remotes/origin/release/*"
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch main and release branches." }
+          $sha = git rev-parse HEAD
+          $onBranch = $false
+          foreach ($ref in (git for-each-ref --format="%(refname)" refs/remotes/origin/main "refs/remotes/origin/release/")) {
+            git merge-base --is-ancestor $sha $ref
+            if ($LASTEXITCODE -eq 0) { $onBranch = $true; break }
+          }
+          if (-not $onBranch) { throw "Tagged commit $sha is not on main or a release/* branch." }
+      - name: Verify validation passed for the tagged commit
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sha = git rev-parse HEAD
+          $json = gh api "repos/$env:GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw "Could not read the check runs for $sha." }
+          $passed = @(($json | ConvertFrom-Json).check_runs | Where-Object { $_.name -eq 'Windows x64 checks' -and $_.conclusion -eq 'success' }).Count
+          if ($passed -lt 1) {
+            throw "The Windows validation check has not passed for $sha."
+          }
+      - name: Build the Store MSIX package
+        run: npm run package:msix
+      - name: Build the portable package and installer
+        shell: pwsh
+        run: |
+          npm run package:windows --workspace apps/desktop
+          if ($LASTEXITCODE -ne 0) { throw "Portable packaging failed." }
+          $version = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $zip = Get-Item "artifacts/just-compare-$version-windows-x64-portable.zip" -ErrorAction Stop
+          $source = $zip.FullName -replace '\.zip$', ''
+          # The runner's preinstalled Inno Setup may predate the script's directives, so use a current one.
+          choco upgrade innosetup --yes --no-progress
+          if ($LASTEXITCODE -notin 0, 1641, 3010) { throw "Could not install Inno Setup." }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc." }
+          $out = Join-Path $PWD 'artifacts/windows/release'
+          New-Item -ItemType Directory $out -Force | Out-Null
+          & $iscc /Qp "/DAppVersion=$version" "/DSourceDir=$source" "/DOutputDir=$out" apps/desktop/installer/just-compare.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }
+          Copy-Item $zip.FullName $out
+      - name: Create checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem artifacts/windows/release -File | Where-Object { $_.Extension -in '.exe', '.zip' }
+          if ($files.Count -ne 2) { throw "Expected the installer and the portable zip." }
+          $files | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content artifacts/windows/release/SHA256SUMS.txt
+          Get-Content artifacts/windows/release/SHA256SUMS.txt
+      - name: Upload the Store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-store-package
+          path: |
+            artifacts/windows/store/*.msix
+            artifacts/windows/store/*.json
+          if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
+      - name: Upload the release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-files
+          path: artifacts/windows/release/*
+          if-no-files-found: error
+          retention-days: ${{ github.ref_type == 'tag' && 90 || 7 }}
+      - name: Attest build provenance
+        if: env.IS_TAG == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            artifacts/windows/release/*.exe
+            artifacts/windows/release/*.zip
+            artifacts/windows/store/*.msix
+      - name: Create the GitHub release
+        if: env.IS_TAG == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = "docs/release-notes/$env:GITHUB_REF_NAME.md"
+          $notesArgs = if (Test-Path $notes) { @('--notes-file', $notes) } else { @('--generate-notes') }
+          $assets = @(Get-ChildItem artifacts/windows/release -File | ForEach-Object FullName)
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title "Just Compare $env:GITHUB_REF_NAME" @notesArgs

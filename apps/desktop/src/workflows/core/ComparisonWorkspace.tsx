@@ -2454,7 +2454,7 @@ export function ComparisonWorkspace({
     return (
       <section className="editor" key={side}>
         <div className="pane-heading">
-          <h3 title={e.document?.path || e.path}>
+          <h3 title={plainPath(e.document?.path || e.path)}>
             {side === "base"
               ? "Base / common ancestor"
               : side === "left"
@@ -3613,7 +3613,7 @@ export function ComparisonWorkspace({
                     <div>
                       <strong>{side}</strong>
                       <span className="metadata">
-                        {editors[side].path}
+                        {plainPath(editors[side].path)}
                         {editors[side].text !== editors[side].original
                           ? " — unsaved draft"
                           : ""}
@@ -3825,7 +3825,7 @@ export function ComparisonWorkspace({
               <div className="content-results">
                 {actionMetadata.map((item) => (
                   <p key={item.path}>
-                    {item.path}:{" "}
+                    {plainPath(item.path)}:{" "}
                     {item.directory
                       ? "directory"
                       : `${item.bytes.toLocaleString()} bytes`}{" "}
@@ -4127,9 +4127,11 @@ export function ComparisonWorkspace({
                 <div key={side}>
                   <dt>{side}</dt>
                   <dd>
-                    {mode === "folder" && side !== "base"
-                      ? folderRoots[side] || "Not selected"
-                      : editors[side].path || "Blank draft"}
+                    {plainPath(
+                      mode === "folder" && side !== "base"
+                        ? folderRoots[side] || "Not selected"
+                        : editors[side].path || "Blank draft",
+                    )}
                   </dd>
                 </div>
               ))}
@@ -4304,12 +4306,13 @@ export function ComparisonWorkspace({
                   <button
                     key={path}
                     disabled={busy}
+                    title={plainPath(path)}
                     onClick={() => {
                       setSessionDialog(null);
                       openTab("text", { left: path });
                     }}
                   >
-                    {path}
+                    {plainPath(path)}
                   </button>
                 ))}
               </div>
