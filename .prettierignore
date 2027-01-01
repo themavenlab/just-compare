@@ -5,3 +5,4 @@ gen/
 Cargo.lock
 package-lock.json
 artifacts/
+packaging/winget/
