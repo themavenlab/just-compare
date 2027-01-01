@@ -12,6 +12,10 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Keep the type definitions on the supported Node.js line (see engines).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: cargo
     directory: /
@@ -24,6 +28,11 @@ updates:
     groups:
       cargo-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Newer windows crates change the COM macros and need a code migration first.
+      - dependency-name: "windows"
+      - dependency-name: "windows-core"
+      - dependency-name: "windows-sys"
 
   - package-ecosystem: cargo
     directory: /apps/desktop/src-tauri
@@ -36,6 +45,11 @@ updates:
     groups:
       desktop-cargo-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Newer windows crates change the COM macros and need a code migration first.
+      - dependency-name: "windows"
+      - dependency-name: "windows-core"
+      - dependency-name: "windows-sys"
 
   - package-ecosystem: github-actions
     directory: /
